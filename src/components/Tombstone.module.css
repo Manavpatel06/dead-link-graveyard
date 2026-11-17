@@ -1,0 +1,150 @@
+.stone {
+  position: relative;
+  background: var(--stone-bg);
+  border: 1px solid var(--stone-border);
+  border-radius: 8px 8px 4px 4px;
+  padding: 20px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* Arch top to suggest a tombstone shape */
+.stone::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  height: 4px;
+  background: var(--stone-border);
+  border-radius: 0 0 4px 4px;
+}
+
+/* Risen glow */
+.risen {
+  border-color: var(--risen-color);
+  box-shadow: 0 0 18px 2px rgba(197, 160, 240, 0.12);
+}
+
+.lost {
+  border-color: rgba(102, 104, 136, 0.4);
+  opacity: 0.75;
+}
+
+.degradedBanner {
+  font-size: 0.78rem;
+  color: var(--amber);
+  background: rgba(245, 166, 35, 0.07);
+  border: 1px solid rgba(245, 166, 35, 0.2);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+}
+
+/* Header row: name + cause chip */
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.name {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  flex: 1;
+  min-width: 0;
+}
+
+.host {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+
+.cause {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 100px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(158, 96, 96, 0.12);
+  color: var(--dead-color);
+  border: 1px solid rgba(158, 96, 96, 0.3);
+  white-space: nowrap;
+}
+
+/* Date epitaph row */
+.dates {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 8px;
+}
+
+.dateLabel {
+  font-style: italic;
+}
+
+.dateValue {
+  color: var(--text-secondary);
+  margin-left: 4px;
+}
+
+.noCapture {
+  color: var(--lost-color);
+  font-style: italic;
+  font-size: 0.82rem;
+}
+
+/* Action row */
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.resurrectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  background: rgba(197, 160, 240, 0.08);
+  border: 1px solid var(--risen-color);
+  border-radius: var(--radius);
+  color: var(--risen-color);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.resurrectBtn:hover {
+  background: rgba(197, 160, 240, 0.15);
+  box-shadow: 0 0 10px rgba(197, 160, 240, 0.2);
+}
+
+.resurrectBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.risenLabel {
+  font-size: 0.75rem;
+  color: var(--risen-color);
+  letter-spacing: 0.04em;
+  margin-left: 4px;
+}

@@ -16,13 +16,14 @@ export interface ExtractionResult {
 
 // ── Classification ────────────────────────────────────────────────────────────
 
-export type LinkStatus = 'alive' | 'redirected' | 'dead' | 'timeout';
+export type LinkStatus = 'alive' | 'redirected' | 'dead' | 'timeout' | 'skipped';
 
 export type ClassifiedLink =
   | { status: 'alive';      url: string }
   | { status: 'redirected'; url: string; finalUrl: string }
   | { status: 'dead';       url: string; cause: string }
-  | { status: 'timeout';    url: string };
+  | { status: 'timeout';    url: string }
+  | { status: 'skipped';    url: string; reason: string };
 
 // ── Archive ───────────────────────────────────────────────────────────────────
 
@@ -43,7 +44,7 @@ export interface CdxResult {
 }
 
 export type SnapshotSelection =
-  | { found: true;  default: Snapshot; nearDate?: Snapshot }
+  | { found: true;  default: Snapshot; nearDate?: Snapshot; degraded?: boolean }
   | { found: false };
 
 // ── Full link result (sent over the stream) ───────────────────────────────────
@@ -54,7 +55,8 @@ export type LinkResult =
   | { type: 'dead';       url: string; text?: string; cause: string;
       snapshot: SnapshotSelection; firstSeen?: string; lastSeenAlive?: string }
   | { type: 'timeout';    url: string; text?: string;
-      snapshot: SnapshotSelection };
+      snapshot: SnapshotSelection }
+  | { type: 'skipped';    url: string; text?: string; reason: string };
 
 // ── Streaming API envelope ────────────────────────────────────────────────────
 
@@ -72,4 +74,5 @@ export interface EpitaphSummary {
   resurrected: number; // dead + snapshot found
   lost: number;        // dead + no snapshot
   timedOut: number;
+  skipped: number;     // SSRF-rejected or otherwise not checked
 }

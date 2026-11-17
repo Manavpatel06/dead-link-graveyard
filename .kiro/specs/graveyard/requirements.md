@@ -74,6 +74,7 @@ As a user, I want to know the status of each link so I can see which ones are br
 - WHEN a link returns a 4xx or 5xx status, THEN it is classified as **dead** with the HTTP status code recorded.
 - WHEN a DNS lookup fails or the connection is refused, THEN the link is classified as **dead** with the cause recorded (e.g., "DNS failure", "Connection refused").
 - WHEN a link does not respond within the per-link timeout (10 seconds), THEN it is classified as **timed out**.
+- WHEN a link with a non-trivial path redirects to the root or near-root of a different registrable domain (e.g., `http://www.geocities.com/SiliconValley/Heights/1234/` → `https://www.yahoo.com/`), THEN it is classified as **dead** with cause "Redirects to an unrelated home page". Same-site redirects (http→https, www changes, trailing slash, path changes on the same registrable domain) remain **redirected**.
 - WHILE link checking is in progress, THEN each result MUST stream to the browser as soon as it is available, not batched at the end.
 - Link checking MUST NOT exceed 10 concurrent outbound requests at any time.
 - The checker MUST follow redirects up to a maximum of 5 hops; beyond that the final redirect target is recorded without following further.
@@ -89,8 +90,9 @@ As an operator, I want every user-supplied URL to be validated before the server
 **Acceptance criteria (EARS)**
 
 - WHEN a URL has a scheme other than `http` or `https`, THEN the system rejects it without making any network connection.
-- WHEN the resolved IP address of the URL hostname falls in any of the following ranges, THEN the system rejects the URL: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`, `169.254.0.0/16`, `::1/128`, `fc00::/7`, and the standard AWS (`169.254.169.254`), GCP (`metadata.google.internal`), and Azure (`169.254.169.254`) metadata addresses.
-- WHEN a redirect leads to an address that would be rejected by the above rules, THEN the system stops following the redirect and classifies the link as dead.
+- WHEN the resolved IP address of the URL hostname falls in any of the following ranges, THEN the system classifies the link as **skipped** (not dead) with a plain reason such as "Private or local address, not checked": `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`, `169.254.0.0/16`, `::1/128`, `fc00::/7`, and the standard AWS (`169.254.169.254`), GCP (`metadata.google.internal`), and Azure (`169.254.169.254`) metadata addresses.
+- WHEN a link is classified as **skipped**, THEN it is NOT sent to the archive lookup, NOT shown as a tombstone, and IS counted separately in the summary.
+- WHEN a redirect leads to an address that would be rejected by the above rules, THEN the system stops following the redirect and classifies the link as **dead**.
 - WHEN a URL passes the SSRF check, THEN the check result MUST be re-validated after each redirect.
 
 ---
@@ -103,7 +105,9 @@ As a user, I want the app to find an archived copy of each dead link so that I h
 **Acceptance criteria (EARS)**
 
 - WHEN a link is classified as dead, THEN the system queries the Wayback Machine for snapshots of that URL.
-- WHEN at least one snapshot with status 200 exists, THEN the system selects the **latest** snapshot with status 200 as the default replacement URL.
+- WHEN at least one snapshot with status 200 exists, THEN the system selects the **latest** snapshot with status 200 as the default replacement URL. Captures with 4xx or 5xx status are NEVER offered as the default.
+- WHEN no 200 snapshot exists but a non-4xx/5xx snapshot exists (e.g. a 301 or 302), THEN the system MAY use it as a degraded fallback, flagged with `degraded: true` and the actual status, so the UI can label it "best available, may not show the page".
+- WHEN the only captures have 4xx or 5xx status, THEN the link is marked as **lost** (no capture).
 - WHEN the source of the input was a URL with a known fetch date, THEN the system also surfaces the snapshot **closest in time** to that date as an alternative, if it differs from the default.
 - WHEN no snapshot exists in the Wayback Machine for a dead URL, THEN the link is marked as **lost** (no capture).
 - WHEN the archive API returns a rate-limit or server error response, THEN the system retries up to 2 times with exponential back-off before marking the link as lost.
@@ -125,6 +129,7 @@ As a user, I want each dead link shown as a tombstone so I can quickly see what 
 - WHEN no archive capture exists for the dead link, THEN the tombstone MUST indicate "No capture found" in place of archive dates.
 - WHEN a snapshot has been found, THEN the tombstone MUST include a "Resurrect" action to open the archived URL in a new tab.
 - WHEN a snapshot has been found, THEN the tombstone MUST include a "Copy" action to copy the replacement URL to the clipboard.
+- WHEN the snapshot is degraded (no 200 capture, only a non-4xx/5xx fallback), THEN the tombstone MUST label it "Best available — may not show the page" rather than presenting it as a confirmed working copy.
 - WHEN the resurrect animation plays, THEN it MUST be suppressed or replaced with a fade when `prefers-reduced-motion: reduce` is active.
 
 ---
@@ -191,7 +196,7 @@ As a user, I want a summary of the results so I can see the overall health of my
 
 **Acceptance criteria (EARS)**
 
-- WHEN all link checks and archive lookups have completed, THEN an epitaph line MUST be displayed showing: total links checked, count alive, count dead, count resurrected (dead + archive found), count lost (dead + no archive).
+- WHEN all link checks and archive lookups have completed, THEN an epitaph line MUST be displayed showing: total links checked, count alive, count dead, count resurrected (dead + archive found), count lost (dead + no archive), count skipped (SSRF-rejected or otherwise not checked).
 - WHEN link checking is still in progress, THEN a running count MUST be shown and updated as results arrive.
 - WHEN the counts change during streaming, THEN the epitaph MUST update without a full page reload.
 

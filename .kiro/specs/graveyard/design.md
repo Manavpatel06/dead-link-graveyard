@@ -121,13 +121,14 @@ export interface ExtractionResult {
 
 // ── Classification ───────────────────────────────────────────────────────────
 
-export type LinkStatus = 'alive' | 'redirected' | 'dead' | 'timeout';
+export type LinkStatus = 'alive' | 'redirected' | 'dead' | 'timeout' | 'skipped';
 
 export type ClassifiedLink =
   | { status: 'alive';      url: string }
   | { status: 'redirected'; url: string; finalUrl: string }
   | { status: 'dead';       url: string; cause: string }   // cause: "404 Not Found", "DNS failure", …
-  | { status: 'timeout';    url: string };
+  | { status: 'timeout';    url: string }
+  | { status: 'skipped';    url: string; reason: string }; // SSRF-rejected, not checked
 
 // ── Archive ──────────────────────────────────────────────────────────────────
 
@@ -148,7 +149,7 @@ export interface CdxResult {
 }
 
 export type SnapshotSelection =
-  | { found: true;  default: Snapshot; nearDate?: Snapshot }
+  | { found: true;  default: Snapshot; nearDate?: Snapshot; degraded?: boolean }
   | { found: false };
 
 // ── Full link result (sent over the stream) ──────────────────────────────────
@@ -159,7 +160,8 @@ export type LinkResult =
   | { type: 'dead';        url: string; text?: string; cause: string;
       snapshot: SnapshotSelection; firstSeen?: string; lastSeenAlive?: string }
   | { type: 'timeout';     url: string; text?: string;
-      snapshot: SnapshotSelection };
+      snapshot: SnapshotSelection }
+  | { type: 'skipped';     url: string; text?: string; reason: string };
 
 // ── Streaming API envelope ───────────────────────────────────────────────────
 
@@ -177,6 +179,7 @@ export interface EpitaphSummary {
   resurrected: number;   // dead + snapshot found
   lost: number;          // dead + no snapshot
   timedOut: number;
+  skipped: number;       // SSRF-rejected or otherwise not checked
 }
 ```
 
@@ -216,6 +219,8 @@ function isSafeUrl(rawUrl: string): Promise<{ safe: true } | { safe: false; reas
 
 The range check is implemented with pure arithmetic (no regex on IP strings) to prevent bypass via unusual string representations.
 
+**SSRF result in classification**: when `isSafeUrl` returns `{ safe: false }` for the _initial_ URL (before any fetch), the link is classified as `skipped` — not `dead` — with a plain user-facing reason ("Private or local address, not checked"). Skipped links are excluded from the archive lookup, excluded from tombstone display, and tallied in `EpitaphSummary.skipped`. When SSRF fires on a _redirect target_, the link is still classified as `dead`.
+
 ---
 
 ## 5. Streaming API contract
@@ -241,10 +246,13 @@ event: result
 data: {"type":"alive","url":"https://example.com"}
 
 event: result
-data: {"type":"dead","url":"https://gone.example","cause":"404 Not Found","snapshot":{"found":true,"default":{…}},"firstSeen":"20090301","lastSeenAlive":"20221015"}
+data: {"type":"dead","url":"https://gone.example","cause":"404 Not Found","snapshot":{"found":true,"default":{…}},"firstSeen":"2009-03-01","lastSeenAlive":"2022-10-15"}
+
+event: result
+data: {"type":"skipped","url":"http://192.168.1.1/admin","reason":"Private or local address, not checked"}
 
 event: done
-data: {"total":42,"alive":35,"redirected":2,"dead":4,"resurrected":3,"lost":1,"timedOut":0}
+data: {"total":42,"alive":35,"redirected":2,"dead":4,"resurrected":3,"lost":1,"timedOut":0,"skipped":1}
 ```
 
 **Error frame** (per-link, non-fatal):
@@ -281,23 +289,24 @@ Implemented in `src/lib/archive/select.ts`.
 
 ```
 async function selectSnapshot(url, pageDate?):
-  1. Query the Wayback availability API for the URL.
-     - If a snapshot is returned and its statusCode is 200, treat it as the candidate default.
-  2. Query the CDX API with filter=statuscode:200, ordered by timestamp desc, limit=1.
-     - This gives the latest 200 snapshot (latestAlive).
-  3. If CDX latestAlive exists, it becomes the definitive `default` (CDX is more reliable).
-  4. If no 200 snapshot is found in either API:
-     a. Query CDX again without the status filter to get any snapshot.
-     b. If any snapshot exists, return { found: true, default: <any snapshot> } as a best-effort.
-     c. If still nothing, return { found: false }.
-  5. If pageDate is provided:
-     a. Query CDX for snapshots around pageDate (±30 days) ordered by proximity.
+  1. Query the CDX API with filter=statuscode:200, limit=-1 → latestAlive.
+  2. If CDX has a 200 snapshot, that is the definitive `default`. degraded = false.
+  3. If no 200 snapshot: query the Wayback availability API.
+     If it returns a snapshot with statusCode 200, use it as `default`.
+  4. If still no 200 snapshot: query CDX without status filter.
+     - Filter out 4xx/5xx captures.
+     - If any non-error capture exists, use the latest as `default`. Set degraded = true.
+     - If the only captures have 4xx/5xx status, return { found: false }.
+  5. If nothing at all: return { found: false }.
+  6. Collect tombstone dates:
+     - firstSeen: timestamp of the earliest capture of any status (ISO date YYYY-MM-DD).
+     - lastSeenAlive: timestamp of the latest capture with status 200 (ISO date YYYY-MM-DD).
+  7. If pageDate is provided:
+     a. Query CDX for snapshots around pageDate ordered by proximity.
      b. If a snapshot nearest to pageDate differs from `default`, include it as `nearDate`.
-  6. Additionally query CDX for the earliest snapshot (order=asc, limit=1) to populate
-     `firstSeen` and `lastSeenAlive` on the tombstone.
 ```
 
-**Back-off**: if any Wayback API call returns HTTP 429 or 5xx, wait 1 s × 2^(attempt−1) and retry up to 2 additional times before giving up.
+**Back-off**: if any Wayback API call returns HTTP 429 or 5xx, wait 1 s × 2^(attempt−1) and retry up to 2 additional times before giving up. No retries on 429 (per archive-api rules).
 
 ---
 

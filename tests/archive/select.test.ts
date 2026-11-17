@@ -43,9 +43,11 @@ describe('selectSnapshot – default is latest 200 from CDX', () => {
       cdxFn,
     });
 
-    expect(r.found).toBe(true);
-    if (r.found) {
-      expect(r.default.timestamp).toBe('20221015120000');
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.default.timestamp).toBe('20221015120000');
+      expect(r.selection.default.statusCode).toBe(200);
+      expect(r.selection.degraded).toBeUndefined();
     }
   });
 
@@ -61,9 +63,75 @@ describe('selectSnapshot – default is latest 200 from CDX', () => {
       cdxFn,
     });
 
-    expect(r.found).toBe(true);
-    if (r.found) {
-      expect(r.default.timestamp).toBe('20200601120000');
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.default.timestamp).toBe('20200601120000');
+    }
+  });
+});
+
+describe('selectSnapshot – 4xx/5xx snapshots are never the default', () => {
+  it('does not use a 404 snapshot as the default', async () => {
+    const cdxFn = vi.fn().mockImplementation(async (_url: string, opts: { filter?: string } = {}) => {
+      if (opts.filter === 'statuscode:200') return cdxResult(); // no 200 captures
+      // All captures are 404
+      return cdxResult({ all: [snap('20100101120000', 404), snap('20200101120000', 404)] });
+    }) as unknown as CdxFn;
+    const availFn = vi.fn().mockResolvedValue(availResult()) as unknown as AvailFn;
+
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+    // No usable snapshot — 4xx are never offered
+    expect(r.selection.found).toBe(false);
+  });
+
+  it('does not use a 302 snapshot as the default when a 200 exists', async () => {
+    const latestAlive = snap('20221015120000', 200);
+    const cdxFn = vi.fn().mockResolvedValue(
+      cdxResult({ latestAlive, all: [snap('20100101', 302), latestAlive] }),
+    ) as unknown as CdxFn;
+    const availFn = vi.fn().mockResolvedValue(availResult()) as unknown as AvailFn;
+
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.default.statusCode).toBe(200);
+    }
+  });
+});
+
+describe('selectSnapshot – degraded flag for non-200 fallback', () => {
+  it('sets degraded: true when falling back to a 301 snapshot', async () => {
+    const anySnap = snap('20100101120000', 301);
+    const cdxFn = vi
+      .fn()
+      .mockImplementation(async (_url: string, opts: { filter?: string } = {}) => {
+        if (opts.filter === 'statuscode:200') return cdxResult();
+        return cdxResult({ all: [anySnap] });
+      }) as unknown as CdxFn;
+    const availFn = vi
+      .fn()
+      .mockResolvedValue({ ok: false, reason: 'no snapshot available' }) as unknown as AvailFn;
+
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.default.statusCode).toBe(301);
+      expect(r.selection.degraded).toBe(true);
+    }
+  });
+
+  it('does NOT set degraded when default is 200', async () => {
+    const latestAlive = snap('20221015120000', 200);
+    const cdxFn = vi.fn().mockResolvedValue(
+      cdxResult({ latestAlive, all: [latestAlive] }),
+    ) as unknown as CdxFn;
+    const availFn = vi.fn().mockResolvedValue(availResult()) as unknown as AvailFn;
+
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.degraded).toBeUndefined();
     }
   });
 });
@@ -90,10 +158,10 @@ describe('selectSnapshot – near-date snapshot', () => {
       cdxFn,
     });
 
-    expect(r.found).toBe(true);
-    if (r.found) {
-      expect(r.default.timestamp).toBe('20221015120000');
-      expect(r.nearDate?.timestamp).toBe('20150601120000');
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.default.timestamp).toBe('20221015120000');
+      expect(r.selection.nearDate?.timestamp).toBe('20150601120000');
     }
   });
 
@@ -115,35 +183,64 @@ describe('selectSnapshot – near-date snapshot', () => {
       cdxFn,
     });
 
-    expect(r.found).toBe(true);
-    if (r.found) {
-      expect(r.nearDate).toBeUndefined();
+    expect(r.selection.found).toBe(true);
+    if (r.selection.found) {
+      expect(r.selection.nearDate).toBeUndefined();
     }
   });
 });
 
-describe('selectSnapshot – fallback to any snapshot', () => {
-  it('uses a non-200 snapshot when no 200 exists anywhere', async () => {
+describe('selectSnapshot – tombstone dates (firstSeen / lastSeenAlive)', () => {
+  it('provides firstSeen and lastSeenAlive when CDX has data', async () => {
+    const earliest = snap('20090301120000', 200);
+    const latestAlive = snap('20221015120000', 200);
+
+    const cdxFn = vi.fn().mockImplementation(async (_url: string, opts: { filter?: string; limit?: number } = {}) => {
+      if (opts.filter === 'statuscode:200') {
+        return cdxResult({ earliest, latestAlive, all: [earliest, latestAlive] });
+      }
+      return cdxResult({ all: [earliest, latestAlive] });
+    }) as unknown as CdxFn;
+    const availFn = vi.fn().mockResolvedValue(availResult()) as unknown as AvailFn;
+
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+
+    expect(r.firstSeen).toBe('2009-03-01');
+    expect(r.lastSeenAlive).toBe('2022-10-15');
+  });
+
+  it('lastSeenAlive is undefined when no 200 captures exist', async () => {
     const anySnap = snap('20100101120000', 301);
-    const cdxFn = vi
-      .fn()
-      .mockImplementation(async (_url: string, opts: { filter?: string } = {}) => {
-        if (opts.filter === 'statuscode:200') return cdxResult();
-        return cdxResult({ all: [anySnap] });
-      }) as unknown as CdxFn;
-    const availFn = vi
-      .fn()
-      .mockResolvedValue({ ok: false, reason: 'no snapshot available' }) as unknown as AvailFn;
+    const cdxFn = vi.fn().mockImplementation(async (_url: string, opts: { filter?: string } = {}) => {
+      if (opts.filter === 'statuscode:200') return cdxResult();
+      return cdxResult({ all: [anySnap] });
+    }) as unknown as CdxFn;
+    const availFn = vi.fn().mockResolvedValue(availResult()) as unknown as AvailFn;
 
-    const r = await selectSnapshot('https://example.com', undefined, {
-      availFn,
-      cdxFn,
-    });
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+    expect(r.lastSeenAlive).toBeUndefined();
+  });
 
-    expect(r.found).toBe(true);
-    if (r.found) {
-      expect(r.default.statusCode).toBe(301);
-    }
+  it('provides firstSeen from a separate CDX query when cdxAlive has no earliest', async () => {
+    // cdxAlive (filter=200) has latestAlive but no earliest (because limit=-1 only returns 1 row)
+    const latestAlive = snap('20221015120000', 200);
+    const earliestAny = snap('20080515120000', 200);
+
+    const cdxFn = vi.fn().mockImplementation(async (_url: string, opts: { filter?: string; limit?: number } = {}) => {
+      if (opts.filter === 'statuscode:200') {
+        // limit=-1 returns only the latest, no earliest
+        return cdxResult({ latestAlive, all: [latestAlive] });
+      }
+      if (opts.limit === 1) {
+        // earliest-any query
+        return cdxResult({ earliest: earliestAny, all: [earliestAny] });
+      }
+      return cdxResult({ all: [earliestAny, latestAlive] });
+    }) as unknown as CdxFn;
+    const availFn = vi.fn().mockResolvedValue(availResult()) as unknown as AvailFn;
+
+    const r = await selectSnapshot('https://example.com', undefined, { availFn, cdxFn });
+    expect(r.firstSeen).toBe('2008-05-15');
   });
 });
 
@@ -159,7 +256,7 @@ describe('selectSnapshot – no capture at all', () => {
       cdxFn,
     });
 
-    expect(r.found).toBe(false);
+    expect(r.selection.found).toBe(false);
   });
 });
 
@@ -189,7 +286,7 @@ describe('selectSnapshot – back-off on 5xx', () => {
     expect(availCallCount).toBeGreaterThanOrEqual(2);
     // Sleep should have been called with 1000ms
     expect(sleepFn).toHaveBeenCalledWith(1000);
-    expect(r.found).toBe(true);
+    expect(r.selection.found).toBe(true);
   });
 
   it('does NOT retry on 429 from availability', async () => {

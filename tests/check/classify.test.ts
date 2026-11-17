@@ -165,14 +165,27 @@ describe('classifyLink – network errors', () => {
 });
 
 describe('classifyLink – SSRF on initial URL', () => {
-  it('SSRF rejection before fetch → dead', async () => {
-    const r = await classifyLink('http://10.0.0.1', {
+  it('SSRF rejection before fetch → skipped (not dead)', async () => {
+    const r = await classifyLink('http://192.168.1.1/admin', {
       fetchFn: fetchReturning(makeResponse(200)),
       safeFn: UNSAFE,
     });
-    expect(r.status).toBe('dead');
-    if (r.status === 'dead') {
-      expect(r.cause).toMatch(/SSRF/i);
+    expect(r.status).toBe('skipped');
+    if (r.status === 'skipped') {
+      expect(r.reason).toBe('Private or local address, not checked');
+    }
+  });
+
+  it('SSRF-skipped link does not expose "SSRF" in reason (user-friendly message)', async () => {
+    const r = await classifyLink('http://10.0.0.1/secret', {
+      fetchFn: fetchReturning(makeResponse(200)),
+      safeFn: UNSAFE,
+    });
+    expect(r.status).toBe('skipped');
+    if (r.status === 'skipped') {
+      // reason should be user-friendly, not a raw SSRF error message
+      expect(r.reason).not.toMatch(/^SSRF:/i);
+      expect(r.reason.length).toBeGreaterThan(0);
     }
   });
 });
@@ -191,5 +204,88 @@ describe('classifyLink – HEAD 405 fallback', () => {
       safeFn: SAFE,
     });
     expect(r.status).toBe('alive');
+  });
+});
+
+describe('classifyLink – soft-dead redirects', () => {
+  it('cross-domain redirect from path to root → dead with cause', async () => {
+    // http://www.geocities.com/SiliconValley/Heights/1234/ → https://www.yahoo.com/
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('geocities.com')) {
+        return makeResponse(301, { location: 'https://www.yahoo.com/' });
+      }
+      return makeResponse(200);
+    }) as unknown as typeof fetch;
+
+    const r = await classifyLink('http://www.geocities.com/SiliconValley/Heights/1234/', {
+      fetchFn,
+      safeFn: SAFE,
+    });
+    expect(r.status).toBe('dead');
+    if (r.status === 'dead') {
+      expect(r.cause).toBe('Redirects to an unrelated home page');
+    }
+  });
+
+  it('same-domain http→https redirect → redirected (not dead)', async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (url.startsWith('http://')) {
+        return makeResponse(301, { location: url.replace('http://', 'https://') });
+      }
+      return makeResponse(200);
+    }) as unknown as typeof fetch;
+
+    const r = await classifyLink('http://example.com/article/123', {
+      fetchFn,
+      safeFn: SAFE,
+    });
+    expect(r.status).toBe('redirected');
+  });
+
+  it('same-domain www→apex redirect → redirected (not dead)', async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('www.example.com')) {
+        return makeResponse(301, { location: 'https://example.com/article/123' });
+      }
+      return makeResponse(200);
+    }) as unknown as typeof fetch;
+
+    const r = await classifyLink('https://www.example.com/article/123', {
+      fetchFn,
+      safeFn: SAFE,
+    });
+    expect(r.status).toBe('redirected');
+  });
+
+  it('cross-domain redirect to deep path → redirected (not dead)', async () => {
+    // The target has a deep path, so it is likely a real redirect, not a home page bounce
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('old.example.com')) {
+        return makeResponse(301, { location: 'https://new.example.org/docs/article/123' });
+      }
+      return makeResponse(200);
+    }) as unknown as typeof fetch;
+
+    const r = await classifyLink('https://old.example.com/docs/article/123', {
+      fetchFn,
+      safeFn: SAFE,
+    });
+    expect(r.status).toBe('redirected');
+  });
+
+  it('link with root-only path that redirects to another domain root → redirected (not dead)', async () => {
+    // Original URL has no meaningful path, so soft-dead rule does not apply
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('old-domain.com')) {
+        return makeResponse(301, { location: 'https://new-domain.com/' });
+      }
+      return makeResponse(200);
+    }) as unknown as typeof fetch;
+
+    const r = await classifyLink('https://old-domain.com/', {
+      fetchFn,
+      safeFn: SAFE,
+    });
+    expect(r.status).toBe('redirected');
   });
 });

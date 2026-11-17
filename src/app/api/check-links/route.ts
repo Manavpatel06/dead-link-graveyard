@@ -83,6 +83,18 @@ export async function POST(req: NextRequest): Promise<Response> {
           maxRedirects: LINK_MAX_REDIRECTS,
         });
 
+        // Skipped links (SSRF-rejected) are emitted immediately with no archive lookup.
+        if (classified.status === 'skipped') {
+          const result: LinkResult = {
+            type: 'skipped',
+            url: link.url,
+            text: link.text,
+            reason: classified.reason,
+          };
+          enqueue('result', { data: result });
+          return { link, classified, preliminary: result };
+        }
+
         // Emit a preliminary result (snapshot TBD for dead/timeout).
         let preliminary: LinkResult;
         if (classified.status === 'alive') {
@@ -132,18 +144,20 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
 
       const archiveTasks = needsArchive.map(({ link, classified, preliminary }) => async () => {
-        const snapshot = await selectSnapshot(link.url);
+        const { selection, firstSeen, lastSeenAlive } = await selectSnapshot(link.url);
 
         let updated: LinkResult;
         if (classified.status === 'dead') {
           updated = {
             ...(preliminary as Extract<LinkResult, { type: 'dead' }>),
-            snapshot,
+            snapshot: selection,
+            ...(firstSeen ? { firstSeen } : {}),
+            ...(lastSeenAlive ? { lastSeenAlive } : {}),
           };
         } else {
           updated = {
             ...(preliminary as Extract<LinkResult, { type: 'timeout' }>),
-            snapshot,
+            snapshot: selection,
           };
         }
         enqueue('result', { data: updated });

@@ -36,6 +36,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
   }
 
-  const selection = await selectSnapshot(url, parsedDate);
+  const { selection } = await selectSnapshot(url, parsedDate);
   return Response.json(selection);
 }

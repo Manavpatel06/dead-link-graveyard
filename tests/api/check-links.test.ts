@@ -29,7 +29,7 @@ import { classifyLink } from '@/lib/check/classify';
 import { selectSnapshot } from '@/lib/archive/select';
 import { loadPage } from '@/lib/check/pageLoader';
 import { isSafeUrl } from '@/lib/check/ssrf';
-import type { ExtractionResult, ClassifiedLink, SnapshotSelection } from '@/lib/types';
+import type { ExtractionResult, ClassifiedLink } from '@/lib/types';
 import { NextRequest } from 'next/server';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -81,18 +81,20 @@ function deadClassify(url: string, cause = '404 Not Found'): ClassifiedLink {
   return { status: 'dead', url, cause };
 }
 
-function foundSnapshot(): SnapshotSelection {
+function foundSnapshot(): { selection: import('@/lib/types').SnapshotSelection; firstSeen?: string; lastSeenAlive?: string } {
   return {
-    found: true,
-    default: {
-      url: 'https://web.archive.org/web/20221015/https://gone.example',
-      timestamp: '20221015120000',
-      statusCode: 200,
+    selection: {
+      found: true,
+      default: {
+        url: 'https://web.archive.org/web/20221015/https://gone.example',
+        timestamp: '20221015120000',
+        statusCode: 200,
+      },
     },
   };
 }
 
-const notFoundSnapshot: SnapshotSelection = { found: false };
+const notFoundSnapshot: { selection: import('@/lib/types').SnapshotSelection } = { selection: { found: false } };
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
@@ -229,12 +231,12 @@ describe('POST /api/check-links – SSE stream structure', () => {
     const done = frames.find((f) => f.event === 'done')!.data as {
       summary: {
         total: number; alive: number; redirected: number; dead: number;
-        resurrected: number; lost: number; timedOut: number;
+        resurrected: number; lost: number; timedOut: number; skipped: number;
       };
     };
     expect(done.summary).toEqual({
       total: 1, alive: 1, redirected: 0, dead: 0,
-      resurrected: 0, lost: 0, timedOut: 0,
+      resurrected: 0, lost: 0, timedOut: 0, skipped: 0,
     });
   });
 
@@ -283,6 +285,50 @@ describe('POST /api/check-links – SSE stream structure', () => {
     const frames = await drainSse(res);
     const start = frames.find((f) => f.event === 'start')!.data as { capped: boolean };
     expect(start.capped).toBe(true);
+  });
+});
+
+describe('POST /api/check-links – skipped links', () => {
+  it('skipped link is emitted as type "skipped" and not sent to archive', async () => {
+    vi.mocked(extractLinks).mockReturnValue(
+      mockExtract([{ url: 'http://192.168.1.1/admin' }]),
+    );
+    vi.mocked(classifyLink).mockResolvedValue({
+      status: 'skipped',
+      url: 'http://192.168.1.1/admin',
+      reason: 'Private or local address, not checked',
+    });
+
+    const res = await POST(makeRequest({ type: 'text', input: 'http://192.168.1.1/admin' }));
+    const frames = await drainSse(res);
+
+    const resultFrames = frames.filter((f) => f.event === 'result');
+    expect(resultFrames.length).toBe(1);
+    const result = (resultFrames[0].data as { data: { type: string; reason: string } }).data;
+    expect(result.type).toBe('skipped');
+    expect(result.reason).toBe('Private or local address, not checked');
+
+    // selectSnapshot must NOT have been called
+    expect(vi.mocked(selectSnapshot)).not.toHaveBeenCalled();
+  });
+
+  it('skipped link is counted in summary.skipped', async () => {
+    vi.mocked(extractLinks).mockReturnValue(
+      mockExtract([{ url: 'http://10.0.0.1' }]),
+    );
+    vi.mocked(classifyLink).mockResolvedValue({
+      status: 'skipped',
+      url: 'http://10.0.0.1',
+      reason: 'Private or local address, not checked',
+    });
+
+    const res = await POST(makeRequest({ type: 'text', input: 'http://10.0.0.1' }));
+    const frames = await drainSse(res);
+    const done = frames.find((f) => f.event === 'done')!.data as {
+      summary: { skipped: number; dead: number };
+    };
+    expect(done.summary.skipped).toBe(1);
+    expect(done.summary.dead).toBe(0);
   });
 });
 

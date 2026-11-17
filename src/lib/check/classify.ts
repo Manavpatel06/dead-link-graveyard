@@ -53,6 +53,62 @@ async function headOrGet(
   return res;
 }
 
+/**
+ * Extract the registrable domain (eTLD+1) from a hostname.
+ * Uses a simple two-label heuristic: last two labels of the hostname, e.g.
+ * "www.geocities.com" → "geocities.com".
+ * This is intentionally conservative — it only catches the common case of
+ * a redirect to a completely different second-level domain.
+ */
+function registrableDomain(hostname: string): string {
+  const parts = hostname.split('.');
+  if (parts.length <= 2) return hostname;
+  return parts.slice(-2).join('.');
+}
+
+/**
+ * Returns true when a redirect from `originalUrl` to `targetUrl` looks like
+ * a "soft-dead" redirect — the kind where a stale link on a vanished domain
+ * bounces to an unrelated home page rather than actually serving the resource.
+ *
+ * Rules:
+ * - The original URL must have a non-trivial path (more than just "/" or "").
+ * - The target URL must have a root or near-root path (at most one meaningful
+ *   path segment, no query string).
+ * - The registrable domains must differ.
+ * - Same-site redirects (http→https, www changes, trailing slash, path changes
+ *   on the same domain) are NOT considered soft-dead.
+ */
+function isSoftDeadRedirect(originalUrl: string, targetUrl: string): boolean {
+  let orig: URL;
+  let target: URL;
+  try {
+    orig = new URL(originalUrl);
+    target = new URL(targetUrl);
+  } catch {
+    return false;
+  }
+
+  const origDomain = registrableDomain(orig.hostname);
+  const targetDomain = registrableDomain(target.hostname);
+
+  // Same domain: not soft-dead (covers http→https, www→apex, etc.)
+  if (origDomain === targetDomain) return false;
+
+  // Original must have a meaningful path (not just "/")
+  const origPath = orig.pathname.replace(/\/+$/, '');
+  if (origPath === '' || origPath === '/') return false;
+
+  // Target must be at root or near-root: pathname is "/" or empty, or a single
+  // segment like "/home" (no deeper nesting), and no query string.
+  const targetPath = target.pathname.replace(/\/+$/, '');
+  const targetSegments = targetPath.split('/').filter(Boolean);
+  if (targetSegments.length > 1) return false;
+  if (target.search) return false;
+
+  return true;
+}
+
 export async function classifyLink(
   url: string,
   options: ClassifyOptions = {},
@@ -68,10 +124,14 @@ export async function classifyLink(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    // Initial SSRF check
+    // Initial SSRF check — SSRF-blocked links are skipped, not dead
     const safety = await safeFn(url);
     if (!safety.safe) {
-      return { status: 'dead', url, cause: `SSRF: ${safety.reason}` };
+      return {
+        status: 'skipped',
+        url,
+        reason: 'Private or local address, not checked',
+      };
     }
 
     let currentUrl = url;
@@ -108,6 +168,14 @@ export async function classifyLink(
       // 2xx — alive
       if (status >= 200 && status < 300) {
         if (currentUrl !== url) {
+          // Check for soft-dead redirect: redirect to unrelated home page
+          if (isSoftDeadRedirect(url, currentUrl)) {
+            return {
+              status: 'dead',
+              url,
+              cause: 'Redirects to an unrelated home page',
+            };
+          }
           return { status: 'redirected', url, finalUrl: currentUrl };
         }
         return { status: 'alive', url };

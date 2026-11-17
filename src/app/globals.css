@@ -1,49 +1,116 @@
+/* ── Graveyard at dusk — global CSS ─────────────────────────────────────── */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Sky */
+  --sky-deep:   #0d0d1a;
+  --sky-indigo: #1a1a3e;
+  --sky-plum:   #2d1b4e;
+  --sky-dusk:   #3d2060;
+
+  /* Ground */
+  --ground:     #0a0a12;
+  --mist:       rgba(180, 170, 210, 0.07);
+
+  /* Stone */
+  --stone-bg:   #1c1c2e;
+  --stone-border: #3a3a5c;
+  --stone-hover: #252540;
+
+  /* Text */
+  --text-primary:   #e8e4f0;   /* off-white, warm */
+  --text-secondary: #9e98b8;   /* muted lavender */
+  --text-muted:     #6a6480;
+
+  /* Accent */
+  --amber:      #f5a623;
+  --amber-dim:  #c47d0e;
+  --ember:      #e05a1a;
+
+  /* Status */
+  --alive-color:  #4caf7a;
+  --dead-color:   #9e6060;
+  --risen-color:  #c5a0f0;
+  --lost-color:   #666888;
+  --skip-color:   #7a7a9a;
+
+  /* Focus */
+  --focus-ring:   #f5a623;
+
+  /* Sizing */
+  --max-w: 860px;
+  --radius: 6px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ── Reduced motion global reset ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration:        0.01ms !important;
+    animation-iteration-count: 1      !important;
+    transition-duration:       0.01ms !important;
+    scroll-behavior:           auto   !important;
   }
+}
+
+/* ── Base reset ──────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 html {
   height: 100%;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  color-scheme: dark;
 }
 
 body {
   min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--sky-deep);
+  color: var(--text-primary);
+  font-family: var(--font-lora), Georgia, 'Times New Roman', serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+  overflow-x: hidden;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
+/* ── Focus ring — applies globally ──────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius);
+}
+
+/* ── Typography ──────────────────────────────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+a:hover {
+  color: var(--amber-dim);
+}
+
+/* ── Utility ─────────────────────────────────────────────────────────────── */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
 }

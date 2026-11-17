@@ -288,9 +288,74 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
+## Phase 3b — Smoke-test fixes
+
+### Task 3b-1 — Skipped link type for SSRF-rejected URLs ✅
+**Satisfies**: REQ-06
+
+- Add `'skipped'` variant to `LinkStatus`, `ClassifiedLink`, `LinkResult`, and `EpitaphSummary.skipped` counter in `src/lib/types.ts`.
+- Update `src/lib/check/classify.ts`: when `isSafeUrl` rejects the _initial_ URL, return `{ status: 'skipped', url, reason: 'Private or local address, not checked' }` instead of `{ status: 'dead' }`.
+- Update `src/lib/check/summarise.ts` to tally `skipped` separately from `dead`.
+- Update `src/app/api/check-links/route.ts`: emit `type: 'skipped'` results immediately; never send skipped links to archive lookup.
+- Update `tests/check/classify.test.ts`: SSRF rejection on initial URL → `skipped`; user-facing reason does not start with "SSRF:".
+- Update `tests/api/check-links.test.ts`: skipped links appear as `type: 'skipped'`; `selectSnapshot` not called; `done.summary.skipped` incremented.
+
+**Verifiable**: `npm test` exits zero; `http://192.168.1.1/admin` classified as `skipped`, not `dead`.
+
+---
+
+### Task 3b-2 — Snapshot selection: 200-only default, degraded fallback ✅
+**Satisfies**: REQ-07
+
+- Update `src/lib/archive/select.ts`:
+  - The default snapshot MUST have HTTP status 200.
+  - 4xx/5xx captures are NEVER offered as default.
+  - When no 200 capture exists but a non-4xx/5xx capture exists (e.g. 301/302), set `degraded: true` on `SnapshotSelection` and use that capture as a fallback.
+  - When all captures are 4xx/5xx (or none exist), return `{ found: false }`.
+- Add `degraded?: boolean` to the `found: true` branch of `SnapshotSelection` in `src/lib/types.ts`.
+- Update `tests/archive/select.test.ts`:
+  - 404/302 captures are not offered as default when a 200 exists.
+  - Only-4xx/5xx captures → `{ found: false }`.
+  - Non-200/non-4xx fallback → `found: true`, `degraded: true`.
+  - Clean 200 default → no `degraded` flag.
+
+**Verifiable**: `npm test tests/archive/select` exits zero.
+
+---
+
+### Task 3b-3 — Tombstone dates: firstSeen and lastSeenAlive ✅
+**Satisfies**: REQ-08
+
+- Update `src/lib/archive/select.ts` to query CDX for the earliest capture (any status) and the latest 200 capture, and return `firstSeen` and `lastSeenAlive` as ISO dates (`YYYY-MM-DD`) alongside the `SnapshotSelection`.
+- Export a `SnapshotWithDates` interface from `select.ts` to carry both the selection and the dates.
+- Update `src/app/api/check-links/route.ts` to pass `firstSeen` and `lastSeenAlive` from `SnapshotWithDates` onto the `dead` `LinkResult`.
+- Update `tests/archive/select.test.ts`: firstSeen populated from earliest CDX capture; lastSeenAlive populated from latest 200 CDX capture; both absent when no captures.
+
+**Verifiable**: a `dead` result carries `firstSeen` and `lastSeenAlive` ISO date fields when the archive has captures.
+
+---
+
+### Task 3b-4 — Soft-dead redirect detection ✅
+**Satisfies**: REQ-05
+
+- Update `src/lib/check/classify.ts`: after following a redirect chain to a 2xx response, check whether the redirect from the original URL to the final URL looks like a "soft-dead" redirect using `isSoftDeadRedirect(originalUrl, finalUrl)`.
+  - Soft-dead: original has a non-trivial path, final URL is a root or near-root of a _different_ registrable domain, with no query string.
+  - Same-site (http→https, www→apex, trailing slash, path change on same domain) → still `redirected`.
+  - Cross-domain path→root → `dead` with cause "Redirects to an unrelated home page".
+- Update `tests/check/classify.test.ts`:
+  - `http://www.geocities.com/SiliconValley/Heights/1234/` → `https://www.yahoo.com/` → `dead`, cause "Redirects to an unrelated home page".
+  - Same-domain http→https → `redirected`.
+  - Same-domain www→apex → `redirected`.
+  - Cross-domain redirect to deep path → `redirected`.
+  - Original URL with root-only path → `redirected`.
+
+**Verifiable**: `npm test tests/check/classify` exits zero.
+
+---
+
 ## Phase 4 — UI components
 
-### Task 22 — Root layout and global theme
+### Task 22 — Root layout and global theme ✅
 **Satisfies**: REQ-18
 
 - Edit `src/app/layout.tsx`: set `<html lang="en">`, load an open-licence serif font (e.g., Lora from Google Fonts or a system-serif stack), set `<meta name="viewport">`.
@@ -302,7 +367,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 23 — `MotionWrapper` component
+### Task 23 — `MotionWrapper` component ✅
 **Satisfies**: REQ-17
 
 - Create `src/components/MotionWrapper.tsx` and `MotionWrapper.module.css`.
@@ -315,7 +380,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 24 — `CopyButton` component
+### Task 24 — `CopyButton` component ✅
 **Satisfies**: REQ-10, REQ-11
 
 - Create `src/components/CopyButton.tsx` and `CopyButton.module.css`.

@@ -10,6 +10,7 @@ export function summarise(results: LinkResult[]): EpitaphSummary {
   let resurrected = 0;
   let lost = 0;
   let timedOut = 0;
+  let skipped = 0;
 
   for (const r of results) {
     switch (r.type) {
@@ -29,6 +30,9 @@ export function summarise(results: LinkResult[]): EpitaphSummary {
         if (r.snapshot.found) resurrected++;
         else lost++;
         break;
+      case 'skipped':
+        skipped++;
+        break;
     }
   }
 
@@ -40,5 +44,6 @@ export function summarise(results: LinkResult[]): EpitaphSummary {
     resurrected,
     lost,
     timedOut,
+    skipped,
   };
 }

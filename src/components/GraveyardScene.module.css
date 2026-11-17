@@ -1,0 +1,56 @@
+.scene {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* Sky gradient */
+.sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    #0d0d1a 0%,
+    #1a1a3e 40%,
+    #2d1b4e 70%,
+    #0a0a12 100%
+  );
+}
+
+/* Moon */
+.moon {
+  position: absolute;
+  top: 8%;
+  right: 15%;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8f0d8, #c8b870);
+  box-shadow: 0 0 30px 8px rgba(248, 240, 216, 0.18),
+              0 0 80px 20px rgba(200, 184, 112, 0.08);
+}
+
+/* SVG scene: fence, tree */
+.sceneSvg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 220px;
+}
+
+/* Ground mist */
+.mist {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 80px;
+  background: linear-gradient(
+    to top,
+    rgba(160, 150, 200, 0.10) 0%,
+    transparent 100%
+  );
+}

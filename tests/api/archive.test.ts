@@ -18,6 +18,7 @@ import { POST } from '@/app/api/archive/route';
 import { selectSnapshot } from '@/lib/archive/select';
 import { isSafeUrl } from '@/lib/check/ssrf';
 import type { SnapshotSelection } from '@/lib/types';
+import type { SnapshotWithDates } from '@/lib/archive/select';
 import { NextRequest } from 'next/server';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -30,16 +31,18 @@ function makeRequest(body: unknown): NextRequest {
   });
 }
 
-const FOUND: SnapshotSelection = {
-  found: true,
-  default: {
-    url: 'https://web.archive.org/web/20221015/https://gone.example',
-    timestamp: '20221015120000',
-    statusCode: 200,
+const FOUND: SnapshotWithDates = {
+  selection: {
+    found: true,
+    default: {
+      url: 'https://web.archive.org/web/20221015/https://gone.example',
+      timestamp: '20221015120000',
+      statusCode: 200,
+    },
   },
 };
 
-const NOT_FOUND: SnapshotSelection = { found: false };
+const NOT_FOUND: SnapshotWithDates = { selection: { found: false } };
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
