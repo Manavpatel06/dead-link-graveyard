@@ -245,7 +245,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ## Phase 3 — Route handlers
 
-### Task 19 — `POST /api/check-links` route handler
+### Task 19 — `POST /api/check-links` route handler ✅
 **Satisfies**: REQ-01, REQ-02, REQ-04, REQ-05, REQ-06, REQ-14, REQ-15
 
 - Create `src/app/api/check-links/route.ts`.
@@ -264,7 +264,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 20 — `POST /api/archive` route handler
+### Task 20 — `POST /api/archive` route handler ✅
 **Satisfies**: REQ-07
 
 - Create `src/app/api/archive/route.ts`.
@@ -277,7 +277,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 21 — Route handler integration tests
+### Task 21 — Route handler integration tests ✅
 **Satisfies**: REQ-14, REQ-05, REQ-06
 
 - Create `tests/api/check-links.test.ts` and `tests/api/archive.test.ts`.
