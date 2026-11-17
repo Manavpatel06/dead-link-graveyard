@@ -6,7 +6,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ## Phase 1 — Project scaffolding
 
-### Task 1 — Initialise Next.js project
+### Task 1 — Initialise Next.js project ✅
 **Satisfies**: all requirements (foundation)
 
 - Scaffold a new Next.js 14+ project with the App Router, TypeScript strict mode, and no default example files.
@@ -20,7 +20,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 2 — Define shared types
+### Task 2 — Define shared types ✅
 **Satisfies**: REQ-04, REQ-05, REQ-07, REQ-08, REQ-13, REQ-14
 
 - Create `src/lib/types.ts` containing all types from the design: `InputFormat`, `ExtractedLink`, `ExtractionResult`, `LinkStatus`, `ClassifiedLink`, `Snapshot`, `AvailabilityResult`, `CdxResult`, `SnapshotSelection`, `LinkResult`, `StreamEvent`, `EpitaphSummary`.
@@ -33,7 +33,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ## Phase 2 — Pure library modules and their tests
 
-### Task 3 — Link extractor: implementation
+### Task 3 — Link extractor: implementation ✅
 **Satisfies**: REQ-04
 
 - Create `src/lib/extract/links.ts`.
@@ -48,7 +48,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 4 — Link extractor: unit tests
+### Task 4 — Link extractor: unit tests ✅
 **Satisfies**: REQ-04
 
 - Create `tests/extract/links.test.ts`.
@@ -61,7 +61,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 5 — SSRF filter: implementation
+### Task 5 — SSRF filter: implementation ✅
 **Satisfies**: REQ-06
 
 - Create `src/lib/check/ssrf.ts`.
@@ -75,7 +75,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 6 — SSRF filter: unit and property-based tests
+### Task 6 — SSRF filter: unit and property-based tests ✅
 **Satisfies**: REQ-06
 
 - Create `tests/check/ssrf.test.ts`.
@@ -88,7 +88,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 7 — Link classifier: implementation
+### Task 7 — Link classifier: implementation ✅
 **Satisfies**: REQ-05, REQ-06
 
 - Create `src/lib/check/classify.ts`.
@@ -105,7 +105,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 8 — Link classifier: unit tests
+### Task 8 — Link classifier: unit tests ✅
 **Satisfies**: REQ-05
 
 - Create `tests/check/classify.test.ts`.
@@ -115,7 +115,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 9 — Wayback availability API client: implementation
+### Task 9 — Wayback availability API client: implementation ✅
 **Satisfies**: REQ-07
 
 - Create `src/lib/archive/availability.ts`.
@@ -129,7 +129,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 10 — Wayback availability API client: unit tests
+### Task 10 — Wayback availability API client: unit tests ✅
 **Satisfies**: REQ-07
 
 - Create `tests/archive/availability.test.ts`.
@@ -139,7 +139,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 11 — Wayback CDX API client: implementation
+### Task 11 — Wayback CDX API client: implementation ✅
 **Satisfies**: REQ-07, REQ-08
 
 - Create `src/lib/archive/cdx.ts`.
@@ -154,7 +154,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 12 — Wayback CDX API client: unit tests
+### Task 12 — Wayback CDX API client: unit tests ✅
 **Satisfies**: REQ-07
 
 - Create `tests/archive/cdx.test.ts`.
@@ -164,7 +164,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 13 — Snapshot selection algorithm: implementation
+### Task 13 — Snapshot selection algorithm: implementation ✅
 **Satisfies**: REQ-07
 
 - Create `src/lib/archive/select.ts`.
@@ -181,7 +181,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 14 — Snapshot selection: unit tests
+### Task 14 — Snapshot selection: unit tests ✅
 **Satisfies**: REQ-07
 
 - Create `tests/archive/select.test.ts`.
@@ -191,7 +191,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 15 — Markdown patcher: implementation
+### Task 15 — Markdown patcher: implementation ✅
 **Satisfies**: REQ-12
 
 - Create `src/lib/patch/markdown.ts`.
@@ -204,7 +204,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 16 — Markdown patcher: unit and property-based tests
+### Task 16 — Markdown patcher: unit and property-based tests ✅
 **Satisfies**: REQ-12
 
 - Create `tests/patch/markdown.test.ts`.
@@ -217,7 +217,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 17 — HTML patcher: implementation
+### Task 17 — HTML patcher: implementation ✅
 **Satisfies**: REQ-12
 
 - Create `src/lib/patch/html.ts`.
@@ -230,7 +230,7 @@ Tasks are ordered so that every task's dependencies are complete before it start
 
 ---
 
-### Task 18 — HTML patcher: unit and property-based tests
+### Task 18 — HTML patcher: unit and property-based tests ✅
 **Satisfies**: REQ-12
 
 - Create `tests/patch/html.test.ts`.
