@@ -3,7 +3,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import type { LinkResult, EpitaphSummary, StreamEvent } from '@/lib/types';
+import type { LinkResult, EpitaphSummary } from '@/lib/types';
+import { parseSSEBuffer } from '@/lib/stream/sseParser';
 import { patchMarkdown } from '@/lib/patch/markdown';
 import { patchHtml } from '@/lib/patch/html';
 import GraveyardScene from '@/components/GraveyardScene';
@@ -64,30 +65,45 @@ const initialState: GraveyardState = {
   errorMsg: '',
 };
 
+// ── Submission storage key ─────────────────────────────────────────────────
+
+const SUBMISSION_KEY = 'dlg-submission';
+
+function readSubmission(): { type: string; input: string } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(SUBMISSION_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as { type: string; input: string };
+  } catch {
+    return null;
+  }
+}
+
+function clearSubmission(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(SUBMISSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────
 
 export default function GraveyardPage() {
   const router = useRouter();
   const [state, dispatch] = useReducer(reducer, initialState);
-  // Read submission eagerly from sessionStorage (before first render)
-  const [submission] = useState<{ type: string; input: string } | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const raw = sessionStorage.getItem('dlg-submission');
-      if (raw) {
-        const parsed = JSON.parse(raw) as { type: string; input: string };
-        sessionStorage.removeItem('dlg-submission');
-        return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  });
+  // Read from sessionStorage once (useState initializer only runs on first render).
+  // We do NOT delete the key here — only after fetch begins — so a hard refresh
+  // can still re-read it.  Under React Strict Mode the initializer may run twice
+  // in dev, but reads without side-effects are safe.
+  const [submission] = useState<{ type: string; input: string } | null>(readSubmission);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!submission) {
+      // Nothing to work with — send the user back to the home page.
       router.replace('/');
       return;
     }
@@ -95,13 +111,17 @@ export default function GraveyardPage() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    async function stream(s: { type: string; input: string }) {      try {
+    async function stream(s: { type: string; input: string }) {
+      try {
         const res = await fetch('/api/check-links', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ type: s.type, input: s.input }),
           signal: controller.signal,
         });
+
+        // Request sent successfully — safe to clear the stored submission now.
+        clearSubmission();
 
         if (!res.ok) {
           const text = await res.text();
@@ -123,32 +143,20 @@ export default function GraveyardPage() {
           if (done) break;
           buf += decoder.decode(value, { stream: true });
 
-          const frames = buf.split('\n\n');
-          buf = frames.pop() ?? '';
+          // ── Bug fix: use parseSSEBuffer which returns the event name from the
+          //    SSE `event:` line, not from a field inside the JSON payload.
+          const { events, remainder } = parseSSEBuffer(buf);
+          buf = remainder;
 
-          for (const frame of frames) {
-            if (!frame.trim()) continue;
-            let event = '';
-            let dataLine = '';
-            for (const line of frame.split('\n')) {
-              if (line.startsWith('event: ')) event = line.slice(7).trim();
-              else if (line.startsWith('data: ')) dataLine = line.slice(6).trim();
-            }
-            if (!event || !dataLine) continue;
-
-            try {
-              const parsed = JSON.parse(dataLine) as StreamEvent;
-              if (parsed.event === 'start') {
-                dispatch({ type: 'START', total: parsed.total, capped: parsed.capped });
-              } else if (parsed.event === 'result') {
-                dispatch({ type: 'RESULT', data: parsed.data });
-              } else if (parsed.event === 'done') {
-                dispatch({ type: 'DONE', summary: parsed.summary });
-              } else if (parsed.event === 'error') {
-                console.warn('Link error:', parsed.url, parsed.message);
-              }
-            } catch {
-              // malformed frame — ignore
+          for (const frame of events) {
+            if (frame.event === 'start') {
+              dispatch({ type: 'START', total: frame.payload.total, capped: frame.payload.capped });
+            } else if (frame.event === 'result') {
+              dispatch({ type: 'RESULT', data: frame.payload.data });
+            } else if (frame.event === 'done') {
+              dispatch({ type: 'DONE', summary: frame.payload.summary });
+            } else if (frame.event === 'error') {
+              console.warn('Link error:', frame.payload.url, frame.payload.message);
             }
           }
         }
@@ -166,7 +174,8 @@ export default function GraveyardPage() {
     return () => {
       controller.abort();
     };
-  }, [router, submission]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submission]); // submission is set once from sessionStorage; re-run if it changes
 
   // ── Derived values ───────────────────────────────────────────────────────
 
@@ -178,9 +187,14 @@ export default function GraveyardPage() {
     (r): r is Extract<LinkResult, { type: 'dead' | 'timeout' }> =>
       r.type === 'dead' || r.type === 'timeout',
   );
+
+  const skippedRows = results.filter(
+    (r): r is Extract<LinkResult, { type: 'skipped' }> => r.type === 'skipped',
+  );
+
   const livingRows = results.filter(
-    (r): r is Extract<LinkResult, { type: 'alive' | 'redirected' | 'skipped' }> =>
-      r.type === 'alive' || r.type === 'redirected' || r.type === 'skipped',
+    (r): r is Extract<LinkResult, { type: 'alive' | 'redirected' }> =>
+      r.type === 'alive' || r.type === 'redirected',
   );
 
   const resurrectedPairs = tombstones
@@ -302,7 +316,7 @@ export default function GraveyardPage() {
               </section>
             )}
 
-            {/* Alive / redirected / skipped */}
+            {/* Alive / redirected */}
             {livingRows.length > 0 && (
               <section
                 role="region"
@@ -322,8 +336,28 @@ export default function GraveyardPage() {
               </section>
             )}
 
+            {/* Skipped links — quiet separate list */}
+            {skippedRows.length > 0 && (
+              <section
+                role="region"
+                aria-label={`Not checked — ${skippedRows.length} link${skippedRows.length !== 1 ? 's' : ''}`}
+                style={{ marginTop: (tombstones.length > 0 || livingRows.length > 0) ? 24 : 0 }}
+              >
+                <details className={styles.aliveSection}>
+                  <summary className={styles.aliveSummary}>
+                    Not checked ({skippedRows.length})
+                  </summary>
+                  <div className={styles.aliveRows} role="list">
+                    {skippedRows.map((r) => (
+                      <LinkRow key={r.url} result={r} />
+                    ))}
+                  </div>
+                </details>
+              </section>
+            )}
+
             {/* Empty states */}
-            {isDone && tombstones.length === 0 && livingRows.length === 0 && (
+            {isDone && tombstones.length === 0 && livingRows.length === 0 && skippedRows.length === 0 && (
               <p className={styles.empty}>No links found in your input.</p>
             )}
 

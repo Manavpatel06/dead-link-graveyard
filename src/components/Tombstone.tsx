@@ -83,7 +83,7 @@ export default function Tombstone({ result }: TombstoneProps) {
         {/* Degraded warning */}
         {degraded && (
           <div className={styles.degradedBanner} role="note">
-            Best available — may not show the page (not a confirmed 200 response)
+            Best available copy, may not show the page
           </div>
         )}
 

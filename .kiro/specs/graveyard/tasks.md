@@ -577,3 +577,52 @@ Tasks are ordered so that every task's dependencies are complete before it start
 - Confirm route handlers are each under ~80 lines.
 
 **Verifiable**: `npm test` exits zero; `npm run build` exits zero; `git status` shows only intentional tracked files.
+
+---
+
+## Phase 6 — Bugfix: stream parsing and submission hand-off
+
+### Task 39 — SSE stream parser and shared event types ✅
+**Satisfies**: REQ-14
+
+- Create `src/lib/stream/events.ts` with typed payload shapes (`StartPayload`, `ResultPayload`, `DonePayload`, `ErrorPayload`, `ParsedStreamEvent`). Both the route handler and the graveyard page import from here.
+- Create `src/lib/stream/sseParser.ts` exporting `parseSSEBuffer(buffer: string): ParseResult`. Splits on `\n\n`, extracts the SSE `event:` line (not a field inside the JSON), and returns typed `ParsedStreamEvent[]` plus a `remainder` for the next chunk.
+- Create `tests/stream/sseParser.test.ts` with unit tests: single frame, multiple frames, frames split across chunks, split on `\n\n` boundary, missing `data:`, missing `event:`, malformed JSON, whitespace input, unknown event name, multi-call accumulation.
+
+**Verifiable**: `npm test tests/stream` exits zero.
+
+---
+
+### Task 40 — Fix graveyard page stream consumption ✅
+**Satisfies**: REQ-14, REQ-01
+
+- Replace manual frame parsing in `src/app/graveyard/page.tsx` with `parseSSEBuffer`.
+- Dispatch actions using the event name from the SSE `event:` line, not `parsed.event`.
+- Move `sessionStorage` read from `useState` initializer to a `useEffect` that runs once on mount; delete the key only after the fetch request is sent; redirect to `/` if no submission is found.
+- Split skipped links into their own "Not checked" collapsible section, separate from alive/redirected rows.
+
+**Verifiable**: clicking "Try the sample document" on the home page populates the graveyard; refreshing `/graveyard` without a submission redirects to home.
+
+---
+
+### Task 41 — Tombstone degraded label and skipped section ✅
+**Satisfies**: REQ-07, REQ-05
+
+- Update degraded snapshot label in `Tombstone.tsx` to: "Best available copy, may not show the page".
+- Skipped links appear in a dedicated "Not checked (N)" collapsible section with their reason, separate from alive links.
+
+**Verifiable**: a degraded snapshot shows the plain prose label; skipped links are in their own section.
+
+---
+
+### Task 42 — Playwright E2E smoke test ✅
+**Satisfies**: REQ-14, REQ-08, REQ-10
+
+- Install `@playwright/test` as a dev dependency (chromium only).
+- Create `playwright.config.ts`: chromium project, dev server via `webServer`, 30 s timeout.
+- Create `tests/e2e/graveyard.spec.ts`:
+  - Test 1: mock `/api/check-links` with a canned stream (1 alive, 1 dead+resurrected, 1 dead+lost); click "Try the sample document"; assert tombstones appear, epitaph shows "Here lie 3 links · 1 alive · 2 dead · 1 resurrected · 1 lost for good", "Copy archive link" exists on the resurrected stone.
+  - Test 2: navigate directly to `/graveyard` without a submission; assert redirect to home.
+- Add `"e2e": "playwright test"` npm script.
+
+**Verifiable**: `npm run e2e` exits zero with both tests passing.
