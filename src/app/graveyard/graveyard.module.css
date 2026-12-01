@@ -100,30 +100,34 @@
   gap: 0;
 }
 
-/* Each row is a flex wrap of stones */
+/*
+ * Each row is a CSS grid that auto-fills with stones.
+ * minmax(220px, 1fr) means: each stone is at least 220 px wide and stones
+ * expand to fill the row. At 1440 px content width, four 220 px stones fit
+ * in one row with space to spare. At 360 px, one stone per row.
+ */
 .stoneRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
   padding: 8px 0 0;
-  align-items: flex-end;
-  justify-content: flex-start;
+  align-items: end;
 }
 
-/* Back row — smaller and paler */
+/* Back row — smaller and paler (perspective illusion) */
 .stoneRow[data-row="2"] {
-  transform: scale(0.72);
+  transform: scale(0.78);
   transform-origin: left bottom;
   opacity: 0.55;
-  gap: 8px;
+  gap: 10px;
 }
 
 /* Middle row */
 .stoneRow[data-row="1"] {
-  transform: scale(0.86);
+  transform: scale(0.9);
   transform-origin: left bottom;
   opacity: 0.78;
-  gap: 10px;
+  gap: 12px;
 }
 
 /* Front row — full size, full opacity */
@@ -209,9 +213,9 @@ details[open] .secondarySummary::before {
     padding: 24px 14px 60px;
   }
 
+  /* Grid auto-fill already collapses to one column; remove perspective transforms */
   .stoneRow[data-row="2"],
   .stoneRow[data-row="1"] {
-    /* On narrow screens collapse to single column, all same size */
     transform: none;
     opacity: 1;
   }

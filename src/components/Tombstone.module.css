@@ -1,60 +1,101 @@
 /* ── Tombstone ───────────────────────────────────────────────────────────── */
 
 /*
- * Each tombstone: an SVG stone cap sitting directly atop the inscription panel.
- * They form one object — stone cap above, engraved face below.
+ * Each tombstone: an SVG stone cap sitting directly atop the inscription panel,
+ * with an action row below that is never clipped by the stone width.
+ *
+ * --stone-w is set inline per stone (220–300 px from stoneShape.ts).
+ * min/max clamp it so layout always works at any viewport.
  */
 
 .stoneItem {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   position: relative;
+  /* Fill the grid cell entirely; min/max enforced by the grid column definition */
+  width: 100%;
+  min-width: 220px;
+  max-width: 300px;
   /* Rise animation applied by MotionWrapper */
 }
 
-/* SVG stone cap — no gap below; the inscription panel butts directly against it */
+/* SVG stone cap — no intrinsic width; fills the container width via width="100%" on the element */
 .stoneSvg {
   display: block;
+  width: 100%;
+  height: auto;
   overflow: visible;
-  margin-bottom: -1px; /* close the seam between SVG and panel */
+  margin-bottom: -1px; /* close the seam between SVG base and inscription panel */
 }
 
-/* Inscription panel — the stone face; same width as the SVG cap */
+/* Inscription panel — the stone face; full container width */
 .inscription {
   background: #172420;
   border: 1px solid #2a3e36;
-  border-top: none; /* SVG cap provides the top edge visually */
+  border-top: none; /* SVG cap provides the visual top edge */
   padding: 10px 12px 12px;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  /* Prevent any single child from blowing out the stone width */
+  min-width: 0;
+  overflow: hidden;
 }
 
-/* The name on the stone — small caps, Bone */
-.stoneName {
+/* Host — the large, readable name of the dead site. Small caps like a headstone. */
+.stoneHost {
   font-family: var(--font-imfell), Georgia, serif;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-variant: small-caps;
   color: var(--bone);
-  overflow-wrap: break-word;
+  /* Do not wrap; truncate with ellipsis if the hostname is long */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.3;
 }
 
-.stoneHost {
+/* Anchor text (from Markdown/HTML), when different from the URL */
+.stoneName {
   font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--slate);
-  overflow-wrap: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
 }
 
-/* Cause of death — Oxblood only */
+/*
+ * Path portion of the URL — truncated in the middle.
+ * CSS does not support middle truncation; we use `direction: rtl` with
+ * `text-overflow: ellipsis` to cut from the right of the LTR path,
+ * which approximates middle truncation well enough for paths.
+ * The full URL lives in the title attribute and aria-label.
+ */
+.stonePath {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+  font-size: 0.75rem;
+  color: var(--slate);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+  /* Visually truncate from the right side of the path string */
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+
+/* Cause of death — Oxblood only, sentence case, never word-wrapped inside the stone */
 .stoneCause {
   font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.82rem;
   color: var(--oxblood);
+  /* Allow one or two lines; do not spill out of the panel */
   overflow-wrap: break-word;
+  line-height: 1.4;
 }
 
 /* Strike-through cause when risen */
@@ -64,7 +105,7 @@
   opacity: 0.6;
 }
 
-/* Archive dates — quiet */
+/* Archive dates — quiet secondary text */
 .stoneDates {
   font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.75rem;
@@ -72,6 +113,7 @@
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  line-height: 1.4;
 }
 
 /* Lost — no capture */
@@ -90,28 +132,42 @@
   font-style: italic;
 }
 
-/* Action row */
+/*
+ * Action row — sits BELOW the inscription panel (and therefore below the stone
+ * border), never inside the carved face. Full container width; buttons are
+ * never clipped by the stone's right edge.
+ */
 .stoneActions {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: 4px;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding-top: 8px;
 }
 
-/* Primary stone action — open archived copy */
+/* Primary action — open archived copy */
 .resurrectLink {
   font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.82rem;
   font-weight: 700;
-  padding: 5px 14px;
+  padding: 7px 14px;
   background: var(--lichen);
   color: var(--yew);
   border: none;
   border-radius: 2px;
   text-decoration: none;
   cursor: pointer;
-  display: inline-block;
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* CopyButton sits in the same column — stretch it to full width */
+.stoneActions button {
+  display: block;
+  width: 100%;
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* Wisp lift animation — one pass, suppressed under reduced-motion by global reset */

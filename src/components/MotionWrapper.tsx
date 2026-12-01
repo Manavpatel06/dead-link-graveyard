@@ -49,7 +49,7 @@ export default function MotionWrapper({
   }, []);
 
   const animClass = reduced ? '' : styles[animation];
-  const combined = [animClass, className].filter(Boolean).join(' ');
+  const combined = [styles.wrapper, animClass, className].filter(Boolean).join(' ');
 
-  return <div className={combined || undefined}>{children}</div>;
+  return <div className={combined}>{children}</div>;
 }

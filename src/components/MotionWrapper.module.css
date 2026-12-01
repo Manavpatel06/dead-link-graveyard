@@ -2,8 +2,16 @@
 /*
  * riseIn: the stone emerges from below the ground line.
  * Reduced-motion is handled globally (the .01ms rule) and by the
- * MotionWrapper component which skips the class entirely on reduced-motion.
+ * MotionWrapper component which skips the animation class on reduced-motion.
+ *
+ * .wrapper is always applied so the div fills its grid cell regardless of
+ * whether the animation is active.
  */
+
+.wrapper {
+  width: 100%;
+  min-width: 0;
+}
 
 .riseIn {
   animation: riseIn 500ms cubic-bezier(0.22, 0.61, 0.36, 1) both;

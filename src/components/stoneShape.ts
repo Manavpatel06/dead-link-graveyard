@@ -17,9 +17,10 @@ export type StoneShape = 'arched' | 'shouldered' | 'obelisk';
 
 export interface StoneAttrs {
   shape: StoneShape;
-  widthPx: number;   // SVG viewbox width
-  heightPx: number;  // SVG viewbox height
-  leanDeg: number;   // positive = right, negative = left
+  widthPx: number;         // SVG viewbox width (stone proportions)
+  heightPx: number;        // SVG viewbox height (stone proportions)
+  containerWidthPx: number; // DOM container width (220–300 px); SVG scales to fill this
+  leanDeg: number;          // positive = right, negative = left
   lichenCount: number;
   lichenPositions: Array<{ cx: number; cy: number }>;
 }
@@ -36,9 +37,14 @@ export function getStoneAttrs(url: string, firstSeenYear?: number): StoneAttrs {
   const shapes: StoneShape[] = ['arched', 'shouldered', 'obelisk'];
   const shape = shapes[shapeIdx];
 
-  // Size: width 60–90, height 90–140
+  // SVG viewbox size (determines stone proportions, not DOM size)
+  // width 60–90, height 90–140
   const widthPx  = 60 + (h % 3) * 15; // 60, 75, 90
   const heightPx = 90 + ((h >> 2) % 4) * 14; // 90, 104, 118, 132 (approx)
+
+  // DOM container width (220–300 px): what the browser actually lays out.
+  // The SVG viewBox preserves its aspect ratio inside this width.
+  const containerWidthPx = 220 + (h % 3) * 40; // 220, 260, 300
 
   // Lean: age-based, max 4 degrees, alternates direction
   const ageYears = firstSeenYear ? Math.max(0, 2025 - firstSeenYear) : 0;
@@ -58,7 +64,7 @@ export function getStoneAttrs(url: string, firstSeenYear?: number): StoneAttrs {
     return { cx, cy };
   });
 
-  return { shape, widthPx, heightPx, leanDeg, lichenCount, lichenPositions };
+  return { shape, widthPx, heightPx, containerWidthPx, leanDeg, lichenCount, lichenPositions };
 }
 
 /**

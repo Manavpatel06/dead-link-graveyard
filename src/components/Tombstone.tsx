@@ -25,19 +25,40 @@ function firstSeenYear(iso?: string): number | undefined {
 }
 
 /**
+ * Split a URL into its host and path+query portion for display.
+ * The host is the large readable name. The path is truncated in the
+ * middle with an ellipsis when it would overflow.
+ */
+function splitUrl(raw: string): { host: string; path: string } {
+  try {
+    const u = new URL(raw);
+    const path = u.pathname + (u.search || '') + (u.hash || '');
+    return { host: u.hostname, path: path === '/' ? '' : path };
+  } catch {
+    return { host: raw, path: '' };
+  }
+}
+
+/**
  * Tombstone — an SVG headstone shape (arched / shouldered / obelisk) derived
  * from the URL hash, with lichen spots, lean, and broken top for lost links.
- * Text lives as real DOM text beneath the SVG for screen readers and copy-paste.
+ *
+ * Layout:
+ *   - SVG stone cap: scales to full container width via viewBox + width="100%"
+ *   - Inscription panel: host (large), path (truncated), cause, dates
+ *   - Action row: sits below the stone's border, never inside the carved face
+ *
+ * Text is real DOM text — not inside the SVG — so it is readable, copyable,
+ * and accessible. The SVG is aria-hidden.
  */
 export default function Tombstone({ result }: TombstoneProps) {
   const [risen, setRisen] = useState(false);
 
-  const display = result.text ?? result.url;
-  let host = '';
-  try { host = new URL(result.url).hostname; } catch { host = result.url; }
+  const { host, path } = splitUrl(result.url);
+  const displayText = result.text ?? result.url;
 
   const cause = result.type === 'dead' ? result.cause : 'Timed out';
-  const firstSeen   = result.type === 'dead' ? result.firstSeen   : undefined;
+  const firstSeen     = result.type === 'dead' ? result.firstSeen     : undefined;
   const lastSeenAlive = result.type === 'dead' ? result.lastSeenAlive : undefined;
 
   const hasSnapshot = result.snapshot.found;
@@ -48,24 +69,26 @@ export default function Tombstone({ result }: TombstoneProps) {
   const yr    = firstSeenYear(firstSeen);
   const attrs = getStoneAttrs(result.url, yr);
   const { shape, widthPx, heightPx, leanDeg, lichenPositions } = attrs;
-  const path  = stonePath(shape, widthPx, heightPx, isLost);
+  const path_ = stonePath(shape, widthPx, heightPx, isLost);
 
-  // Wisp position: beside the stone (not risen) or above cap (risen)
+  // Accessible label — the full URL lives here even though the visible
+  // inscription shows only host + truncated path.
+  const ariaLabel = `${isLost ? 'Lost' : hasSnapshot ? 'Resurrectable' : 'Dead'} link: ${result.url}`;
+
+  // Wisp Y position: above cap when risen, beside base when not
   const wispY = risen ? -10 : heightPx - 20;
 
   return (
     <MotionWrapper animation="riseIn">
       <article
         className={styles.stoneItem}
-        aria-label={`${isLost ? 'Lost' : hasSnapshot ? 'Resurrected' : 'Dead'} link: ${display}`}
-        style={{ width: `${widthPx + 2}px` }}
+        aria-label={ariaLabel}
       >
-        {/* SVG stone shape */}
+        {/* SVG stone cap — scales to full container width */}
         <svg
           className={styles.stoneSvg}
           viewBox={`0 0 ${widthPx} ${heightPx}`}
-          width={widthPx}
-          height={heightPx}
+          width="100%"
           aria-hidden="true"
           style={{
             transform: leanDeg !== 0 ? `rotate(${leanDeg}deg)` : undefined,
@@ -74,7 +97,7 @@ export default function Tombstone({ result }: TombstoneProps) {
           }}
         >
           {/* Stone body */}
-          <path d={path} fill="#1c2e28" stroke="#2a3e36" strokeWidth="1.5" />
+          <path d={path_} fill="#1c2e28" stroke="#2a3e36" strokeWidth="1.5" />
 
           {/* Lichen spots — Lichen colour, age-derived */}
           {lichenPositions.map((pos, i) => (
@@ -88,7 +111,7 @@ export default function Tombstone({ result }: TombstoneProps) {
             />
           ))}
 
-          {/* Wisp — Wisp colour, only when resurrectable or risen */}
+          {/* Wisp — only when resurrectable or risen */}
           {hasSnapshot && (
             <ellipse
               cx={widthPx - 8}
@@ -102,15 +125,32 @@ export default function Tombstone({ result }: TombstoneProps) {
           )}
         </svg>
 
-        {/* Inscription panel — real DOM text */}
+        {/* Inscription panel — real DOM text, same width as the stone */}
         <div className={styles.inscription}>
-          {/* Screen-reader label is on the <li>; visible text below */}
-          <div className={styles.stoneName} aria-hidden="true">
-            {display}
+          {/* Host — large, the readable name of the dead. Small caps as on a headstone. */}
+          <div className={styles.stoneHost} title={result.url}>
+            {host}
           </div>
 
-          <div className={styles.stoneHost}>{host}</div>
+          {/* Link text if different from the URL (Markdown/HTML anchor text) */}
+          {displayText !== result.url && (
+            <div className={styles.stoneName}>
+              {displayText}
+            </div>
+          )}
 
+          {/* Path — truncated in the middle with ellipsis; full URL in title */}
+          {path && (
+            <div
+              className={styles.stonePath}
+              title={result.url}
+              aria-label={`Path: ${path}`}
+            >
+              {path}
+            </div>
+          )}
+
+          {/* Cause — Oxblood, struck through when risen */}
           <div
             className={risen ? styles.stoneCauseRisen : styles.stoneCause}
             aria-label={`Cause: ${cause}`}
@@ -118,44 +158,43 @@ export default function Tombstone({ result }: TombstoneProps) {
             {cause}
           </div>
 
+          {/* Dates */}
           {(firstSeen ?? lastSeenAlive) ? (
             <div className={styles.stoneDates}>
-              {firstSeen && (
-                <span>First seen {formatYear(firstSeen)}</span>
-              )}
-              {lastSeenAlive && (
-                <span>Last seen alive {formatYear(lastSeenAlive)}</span>
-              )}
+              {firstSeen && <span>First seen {formatYear(firstSeen)}</span>}
+              {lastSeenAlive && <span>Last seen alive {formatYear(lastSeenAlive)}</span>}
             </div>
           ) : isLost ? (
             <div className={styles.stoneNoCapture}>Lost — no archive copy found</div>
           ) : null}
 
+          {/* Degraded copy notice */}
           {degraded && (
             <div className={styles.stoneDegraded}>
               Best available — may not show the page
             </div>
           )}
-
-          {hasSnapshot && archiveUrl && (
-            <div className={styles.stoneActions}>
-              <a
-                href={archiveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.resurrectLink}
-                onClick={() => setRisen(true)}
-                aria-label={`Open archived copy of ${display}`}
-              >
-                Open archived copy
-              </a>
-              <CopyButton
-                text={archiveUrl}
-                label={`Copy archive link for ${display}`}
-              />
-            </div>
-          )}
         </div>
+
+        {/* Actions — below the stone's border, never clipped by the stone face */}
+        {hasSnapshot && archiveUrl && (
+          <div className={styles.stoneActions}>
+            <a
+              href={archiveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.resurrectLink}
+              onClick={() => setRisen(true)}
+              aria-label={`Open archived copy of ${result.url}`}
+            >
+              Open archived copy
+            </a>
+            <CopyButton
+              text={archiveUrl}
+              label={`Copy archive link for ${host}`}
+            />
+          </div>
+        )}
       </article>
     </MotionWrapper>
   );
