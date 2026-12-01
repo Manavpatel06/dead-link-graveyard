@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { LinkResult } from '@/lib/types';
 import CopyButton from './CopyButton';
 import MotionWrapper from './MotionWrapper';
-import { getStoneAttrs, stonePath } from './stoneShape';
+import { getStoneAttrs, stonePath, urlHash } from './stoneShape';
 import styles from './Tombstone.module.css';
 
 type DeadOrTimeout = Extract<LinkResult, { type: 'dead' | 'timeout' }>;
@@ -89,6 +89,7 @@ export default function Tombstone({ result }: TombstoneProps) {
   const attrs = getStoneAttrs(result.url, yr);
   const { shape, widthPx, heightPx, capBottomY, leanDeg, lichenPatches } = attrs;
   const pathData = stonePath(shape, widthPx, heightPx, isLost);
+  const viewBox = attrs.viewBox;
 
   // Accessible label — full URL for screen readers
   const statusWord = isLost ? 'Lost' : risen ? 'Resurrected' : 'Dead';
@@ -152,14 +153,11 @@ export default function Tombstone({ result }: TombstoneProps) {
   // Degraded notice
   const degradedY = y; y += lineH;
 
-  // Wisp position: top of stone cap (y ≈ 0 for arched/shouldered, y ≈ 3 for obelisk)
-  const stoneTopY = shape === 'arched' ? widthPx / 2 - (widthPx / 2 - 5)
-                  : shape === 'shouldered' ? 4
-                  : 3; // obelisk apex
-
-  // The wisp X sits 10 units right of centre so it clears the top of the stone
-  const wispCx   = widthPx - 14;
-  const wispTopY = stoneTopY;
+  // Wisp: a thin S-curve rising from just above the stone apex (y ≈ 0 for all shapes)
+  // into the -70 viewBox headroom. Centred on the stone at cx=55.
+  // The curve rises ~60 units, clearly visible but not bold.
+  const wispCx   = widthPx / 2;   // 55 — stone horizontal centre
+  const wispTopY = -5;             // just above the highest point of any stone shape
 
   return (
     <MotionWrapper animation="riseIn">
@@ -174,7 +172,7 @@ export default function Tombstone({ result }: TombstoneProps) {
         */}
         <svg
           className={styles.stoneSvg}
-          viewBox={`0 0 ${widthPx} ${heightPx}`}
+          viewBox={viewBox}
           width="100%"
           aria-hidden="true"
           style={{
@@ -186,18 +184,23 @@ export default function Tombstone({ result }: TombstoneProps) {
           <path d={pathData} fill="#19302b" stroke="#8A9A94" strokeWidth="1" />
 
           {/* ── Lichen patches — Lichen colour, irregular ellipses near base ── */}
-          {lichenPatches.map((p, i) => (
-            <ellipse
-              key={i}
-              cx={p.cx}
-              cy={p.cy}
-              rx={p.rx}
-              ry={p.ry}
-              fill="#C9C46B"
-              opacity="0.32"
-              transform={`rotate(${p.rotate} ${p.cx} ${p.cy})`}
-            />
-          ))}
+          {lichenPatches.map((p, i) => {
+            // Derive opacity from the URL hash, not from index position, so
+            // the values are stable per stone and don't cycle in a visible pattern.
+            const opacityBase = 0.15 + ((urlHash(result.url) >>> (i * 3)) & 0x07) * 0.025;
+            return (
+              <ellipse
+                key={i}
+                cx={p.cx}
+                cy={p.cy}
+                rx={p.rx}
+                ry={p.ry}
+                fill="#C9C46B"
+                opacity={opacityBase}
+                transform={`rotate(${p.rotate} ${p.cx} ${p.cy})`}
+              />
+            );
+          })}
 
           {/* ── Wisp curl — only when resurrectable or risen ── */}
           {hasSnapshot && (

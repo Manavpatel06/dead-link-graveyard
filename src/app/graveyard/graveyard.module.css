@@ -24,11 +24,6 @@
   align-self: flex-start;
 }
 
-.backLink:hover {
-  color: var(--bone);
-  border-bottom-color: var(--slate);
-}
-
 /* Capped notice */
 .cappedNote {
   font-family: var(--font-atkinson), system-ui, sans-serif;

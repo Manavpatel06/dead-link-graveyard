@@ -46,15 +46,22 @@ export interface LichenPatch {
 
 export interface StoneAttrs {
   shape: StoneShape;
-  /** SVG viewBox width (always 110) */
+  /** SVG path coordinate width (always 110) */
   widthPx: number;
-  /** SVG viewBox height (280 for arched/shouldered, 300 for obelisk) */
+  /** SVG path coordinate height (280 for arched/shouldered, 300 for obelisk) */
   heightPx: number;
   leanDeg: number;          // positive = right, negative = left
   lichenCount: number;
   lichenPatches: LichenPatch[];
   /** Y coordinate of the stone cap bottom edge (where text begins) */
   capBottomY: number;
+  /**
+   * SVG viewBox string — wider and taller than the path coordinates so that:
+   * - Rotation around bottom-centre doesn't clip at the sides (±22 horizontal pad)
+   * - The wisp curl above the stone cap stays inside the box (70 units above y=0)
+   * viewBox = "-22 -70 154 {heightPx + 70}"
+   */
+  viewBox: string;
 }
 
 /**
@@ -85,20 +92,36 @@ export function getStoneAttrs(url: string, firstSeenYear?: number): StoneAttrs {
   // Lichen patches: 1 patch per 20 years, max 4
   const lichenCount = Math.min(Math.floor(ageYears / 20), 4);
 
-  // Lichen patches: deterministic, clustered near the stone base (lower third)
-  const baseY = heightPx * 0.68; // start of lower third
-  const lichenPatches: LichenPatch[] = Array.from({ length: lichenCount }, (_, i) => {
-    const seed = (h >> (i * 5)) & 0xff;
-    const seed2 = (h >> (i * 5 + 3)) & 0xff;
-    const cx = 10 + (seed % (widthPx - 20));
-    const cy = baseY + (seed2 % (heightPx * 0.25));
-    const rx = 4 + (seed & 0x07);        // 4–11
-    const ry = 2 + ((seed >> 3) & 0x03); // 2–5
-    const rotate = (seed * 37) % 60 - 30; // -30 to +30 degrees
+  // Lichen: always 3–5 small patches when lichenCount > 0, clustered near the stone base.
+  // Patches are small and irregular so they read as genuine lichen growth, not a badge.
+  // We always generate a minimum of 3 patches for any "aged" stone — a single ellipse
+  // is too clean and reads as decoration rather than weathering.
+  const patchCount = lichenCount > 0 ? Math.min(3 + lichenCount, 5) : 0;
+  const baseY = heightPx * 0.72; // anchor point in lower quarter
+  const lichenPatches: LichenPatch[] = Array.from({ length: patchCount }, (_, i) => {
+    // Different bit-ranges of the hash give each patch its own stable values
+    const seed  = (h >>> (i * 7)) & 0x7f;       // 0–127
+    const seed2 = (h >>> (i * 7 + 4)) & 0x7f;   // 0–127
+    const seed3 = (h >>> (i * 11)) & 0x3f;       // 0–63
+    // Cluster patches: anchor within the lower-left two-thirds of the stone face,
+    // then jitter by seed so they overlap slightly (looks more natural)
+    const anchorX = 14 + (seed % (widthPx - 28));
+    const anchorY = baseY + (seed2 % (heightPx * 0.20));
+    const jitterX = ((seed3 & 0x0f) - 7);  // ±7
+    const jitterY = ((seed3 >> 4) - 3);    // ±3
+    const cx = Math.max(6, Math.min(widthPx - 6, anchorX + jitterX));
+    const cy = Math.max(baseY - 4, Math.min(heightPx - 6, anchorY + jitterY));
+    const rx = 3 + (seed & 0x05);          // 3–7
+    const ry = 2 + ((seed >> 2) & 0x03);   // 2–4
+    const rotate = (seed * 41) % 70 - 35;  // -35 to +35 degrees
     return { cx, cy, rx, ry, rotate };
   });
 
-  return { shape, widthPx, heightPx, capBottomY, leanDeg, lichenCount, lichenPatches };
+  // ViewBox: 22 px horizontal pad on each side so lean rotation never clips;
+  // 70 px above y=0 so the wisp curl clears the stone apex.
+  const viewBox = `-22 -70 154 ${heightPx + 70}`;
+
+  return { shape, widthPx, heightPx, capBottomY, leanDeg, lichenCount, lichenPatches, viewBox };
 }
 
 /**
