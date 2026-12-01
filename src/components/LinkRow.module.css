@@ -1,69 +1,49 @@
+/* ── Link row (alive / redirected / skipped) ─────────────────────────────── */
+
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #1e3028;
   font-size: 0.88rem;
   line-height: 1.5;
   word-break: break-all;
 }
 
-.chip {
+.row:last-child {
+  border-bottom: none;
+}
+
+/* Status label — text, no badge */
+.status {
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 100px;
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
-.aliveChip {
-  background: rgba(76, 175, 122, 0.12);
-  color: var(--alive-color);
-  border: 1px solid rgba(76, 175, 122, 0.25);
-}
-
-.redirectedChip {
-  background: rgba(245, 166, 35, 0.10);
-  color: var(--amber);
-  border: 1px solid rgba(245, 166, 35, 0.22);
-}
-
-.skippedChip {
-  background: rgba(122, 122, 154, 0.10);
-  color: var(--skip-color);
-  border: 1px solid rgba(122, 122, 154, 0.22);
+  color: var(--slate);
+  min-width: 72px;
+  padding-top: 1px;
 }
 
 .info {
   flex: 1;
   min-width: 0;
+  font-family: var(--font-atkinson), system-ui, sans-serif;
 }
 
 .url {
-  color: var(--text-primary);
+  color: var(--bone);
   overflow-wrap: break-word;
-}
-
-.arrow {
-  color: var(--text-muted);
-  margin: 2px 0;
-  font-size: 0.8rem;
 }
 
 .finalUrl {
-  color: var(--text-secondary);
+  color: var(--slate);
   overflow-wrap: break-word;
+  font-size: 0.82rem;
 }
 
 .reason {
-  color: var(--text-muted);
+  color: var(--slate);
   font-style: italic;
   font-size: 0.82rem;
 }

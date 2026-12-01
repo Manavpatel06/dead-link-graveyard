@@ -1,47 +1,18 @@
-/* ── Graveyard at dusk — global CSS ─────────────────────────────────────── */
+/* ── Dead Link Graveyard — global styles ─────────────────────────────────── */
+/* Palette: Yew / Slate / Bone / Lichen / Oxblood / Wisp. Nothing else.      */
 
 :root {
-  /* Sky */
-  --sky-deep:   #0d0d1a;
-  --sky-indigo: #1a1a3e;
-  --sky-plum:   #2d1b4e;
-  --sky-dusk:   #3d2060;
+  --yew:     #10201C;   /* night, page ground */
+  --slate:   #8A9A94;   /* stone faces, secondary text */
+  --bone:    #E9E4D4;   /* primary text, inscriptions */
+  --lichen:  #C9C46B;   /* single accent, focus rings, action buttons */
+  --oxblood: #9E3B2F;   /* cause of death only */
+  --wisp:    #7FE3D0;   /* resurrectable / risen stones only */
 
-  /* Ground */
-  --ground:     #0a0a12;
-  --mist:       rgba(180, 170, 210, 0.07);
-
-  /* Stone */
-  --stone-bg:   #1c1c2e;
-  --stone-border: #3a3a5c;
-  --stone-hover: #252540;
-
-  /* Text */
-  --text-primary:   #e8e4f0;   /* off-white, warm */
-  --text-secondary: #9e98b8;   /* muted lavender */
-  --text-muted:     #6a6480;
-
-  /* Accent */
-  --amber:      #f5a623;
-  --amber-dim:  #c47d0e;
-  --ember:      #e05a1a;
-
-  /* Status */
-  --alive-color:  #4caf7a;
-  --dead-color:   #9e6060;
-  --risen-color:  #c5a0f0;
-  --lost-color:   #666888;
-  --skip-color:   #7a7a9a;
-
-  /* Focus */
-  --focus-ring:   #f5a623;
-
-  /* Sizing */
   --max-w: 860px;
-  --radius: 6px;
 }
 
-/* ── Reduced motion global reset ─────────────────────────────────────────── */
+/* ── Reduced motion — global reset ──────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -69,37 +40,41 @@ html {
 
 body {
   min-height: 100%;
-  background: var(--sky-deep);
-  color: var(--text-primary);
-  font-family: var(--font-lora), Georgia, 'Times New Roman', serif;
+  background: var(--yew);
+  color: var(--bone);
+  /* Atkinson for body; IM Fell loaded via CSS variables in layout */
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
   overflow-x: hidden;
 }
 
-/* ── Focus ring — applies globally ──────────────────────────────────────── */
+/* ── Focus ring — Lichen on every control ───────────────────────────────── */
 :focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--lichen);
   outline-offset: 3px;
-  border-radius: var(--radius);
+  border-radius: 2px;
 }
 
 /* ── Typography ──────────────────────────────────────────────────────────── */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3 {
   line-height: 1.2;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-weight: 400; /* IM Fell is already weighty at regular weight */
+  font-family: var(--font-imfell), Georgia, 'Times New Roman', serif;
+  color: var(--bone);
 }
 
 a {
-  color: var(--amber);
+  color: var(--lichen);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--amber-dim);
+  color: var(--bone);
 }
 
 /* ── Utility ─────────────────────────────────────────────────────────────── */

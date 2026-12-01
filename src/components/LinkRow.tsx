@@ -11,51 +11,46 @@ interface LinkRowProps {
 }
 
 /**
- * Row for alive, redirected, and skipped links.
- * Visually quieter than tombstone cards — these are the living (or unchecked).
+ * Plain row for alive, redirected, and skipped links.
+ * No chips, no badges — status is a text label in Slate.
  */
 export default function LinkRow({ result }: LinkRowProps) {
   const display = result.text ?? result.url;
 
   if (result.type === 'alive') {
     return (
-      <div className={styles.row} role="listitem">
-        <span className={`${styles.chip} ${styles.aliveChip}`} aria-label="Status: Alive">
-          <span aria-hidden="true">●</span> Alive
-        </span>
+      <li className={styles.row} role="listitem">
+        <span className={styles.status} aria-label="Status: Alive">Alive</span>
         <div className={styles.info}>
           <div className={styles.url}>{display}</div>
-          {result.text && <div className={styles.finalUrl}>{result.url}</div>}
+          {result.text && (
+            <div className={styles.finalUrl}>{result.url}</div>
+          )}
         </div>
-      </div>
+      </li>
     );
   }
 
   if (result.type === 'redirected') {
     return (
-      <div className={styles.row} role="listitem">
-        <span className={`${styles.chip} ${styles.redirectedChip}`} aria-label="Status: Redirected">
-          <span aria-hidden="true">↪</span> Redirected
-        </span>
+      <li className={styles.row} role="listitem">
+        <span className={styles.status} aria-label="Status: Redirected">Redirected</span>
         <div className={styles.info}>
           <div className={styles.url}>{display}</div>
-          <div className={styles.arrow} aria-hidden="true">→</div>
           <div className={styles.finalUrl}>{result.finalUrl}</div>
         </div>
-      </div>
+      </li>
     );
   }
 
   // skipped
   return (
-    <div className={styles.row} role="listitem">
-      <span className={`${styles.chip} ${styles.skippedChip}`} aria-label="Status: Skipped">
-        <span aria-hidden="true">○</span> Skipped
-      </span>
+    <li className={styles.row} role="listitem">
+      <span className={styles.status} aria-label="Status: Skipped">Skipped</span>
       <div className={styles.info}>
         <div className={styles.url}>{display}</div>
         <div className={styles.reason}>{result.reason}</div>
       </div>
-    </div>
+    </li>
   );
 }

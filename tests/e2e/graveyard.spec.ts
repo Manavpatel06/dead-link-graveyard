@@ -119,7 +119,7 @@ test.describe('Graveyard smoke test', () => {
 
     // ── Assert: "Open archived copy" link present for the resurrected stone ─
     await expect(
-      page.getByRole('link', { name: /resurrect/i })
+      page.getByRole('link', { name: /open archived copy/i })
     ).toBeVisible();
   });
 

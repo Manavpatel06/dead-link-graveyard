@@ -1,114 +1,44 @@
+/* ── Graveyard page ──────────────────────────────────────────────────────── */
+
 .page {
-  position: relative;
-  z-index: 1;
   min-height: 100vh;
-  padding: 32px 16px 140px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  padding: 40px 24px 80px;
 }
 
 .inner {
   width: 100%;
   max-width: var(--max-w);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
 }
 
-/* Page header */
-.pageHeader {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.pageTitle {
-  font-size: 1.6rem;
-  font-weight: 700;
-}
-
+/* Back link — plain, no arrow appended */
 .backLink {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.85rem;
-  color: var(--text-muted);
+  color: var(--slate);
   text-decoration: none;
-  border-bottom: 1px dashed var(--text-muted);
+  border-bottom: 1px solid #2a3e36;
+  align-self: flex-start;
 }
 
 .backLink:hover {
-  color: var(--amber);
-  border-color: var(--amber);
+  color: var(--bone);
+  border-bottom-color: var(--slate);
 }
 
-/* Error banner */
-.errorBanner {
-  padding: 12px 16px;
-  background: rgba(158, 96, 96, 0.12);
-  border: 1px solid rgba(158, 96, 96, 0.3);
-  border-radius: var(--radius);
-  color: #e09090;
-  font-size: 0.9rem;
+/* Capped notice */
+.cappedNote {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+  font-size: 0.85rem;
+  color: var(--slate);
+  border-left: 2px solid var(--slate);
+  padding-left: 10px;
 }
 
-/* Results area */
-.tombstoneList {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.sectionHeading {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 4px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  margin-bottom: 2px;
-}
-
-/* Alive section — collapsed by default */
-.aliveSection {
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.aliveSummary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  cursor: pointer;
-  color: var(--text-muted);
-  font-size: 0.88rem;
-  background: rgba(255, 255, 255, 0.02);
-  list-style: none;
-  user-select: none;
-}
-
-.aliveSummary::-webkit-details-marker { display: none; }
-
-.aliveSummary::before {
-  content: '▶';
-  font-size: 0.65rem;
-  transition: transform 0.2s;
-}
-
-details[open] .aliveSummary::before {
-  transform: rotate(90deg);
-}
-
-.aliveRows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px 14px;
-}
-
-/* Controls: copy-all, download */
+/* Controls: copy-all and download */
 .controls {
   display: flex;
   gap: 10px;
@@ -116,49 +46,182 @@ details[open] .aliveSummary::before {
   align-items: center;
 }
 
-.btnDownload {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 16px;
-  background: rgba(197, 160, 240, 0.08);
-  border: 1px solid rgba(197, 160, 240, 0.3);
-  border-radius: var(--radius);
-  color: var(--risen-color);
-  font-family: inherit;
-  font-size: 0.85rem;
+.btnAction {
+  padding: 7px 18px;
+  background: transparent;
+  border: 1px solid var(--slate);
+  border-radius: 2px;
+  color: var(--bone);
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+  font-size: 0.88rem;
   cursor: pointer;
-  transition: background 0.15s;
 }
 
-.btnDownload:hover {
-  background: rgba(197, 160, 240, 0.14);
-}
-
-.btnDownload:disabled {
+.btnAction:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.btnDownload:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
+/* Error banner */
+.errorBanner {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+  font-size: 0.9rem;
+  color: var(--bone);
+  background: #1a0d0b;
+  border: 1px solid var(--oxblood);
+  border-radius: 2px;
+  padding: 10px 14px;
 }
 
-.empty {
-  color: var(--text-muted);
-  font-style: italic;
+/* ── Hillside ─────────────────────────────────────────────────────────────── */
+/*
+ * Stones are arranged in up to 3 rows on a hillside.
+ * Back rows scale down and get paler (perspective illusion).
+ * Row 0 = front (full size), row 1 = middle, row 2 = back (smallest/palest).
+ */
+
+.hillside {
+  position: relative;
+  width: 100%;
+}
+
+/* The ground line — a Slate horizontal rule */
+.groundLine {
+  width: 100%;
+  height: 2px;
+  background: var(--slate);
+  margin: 0;
+  border: none;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column-reverse; /* front row last in DOM = visually lowest */
+  gap: 0;
+}
+
+/* Each row is a flex wrap of stones */
+.stoneRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 0 0;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+/* Back row — smaller and paler */
+.stoneRow[data-row="2"] {
+  transform: scale(0.72);
+  transform-origin: left bottom;
+  opacity: 0.55;
+  gap: 8px;
+}
+
+/* Middle row */
+.stoneRow[data-row="1"] {
+  transform: scale(0.86);
+  transform-origin: left bottom;
+  opacity: 0.78;
+  gap: 10px;
+}
+
+/* Front row — full size, full opacity */
+.stoneRow[data-row="0"] {
+  transform: scale(1);
+  opacity: 1;
+}
+
+/* No dead links — positive message */
+.allAlive {
+  font-family: var(--font-imfell), Georgia, serif;
+  font-size: 1.1rem;
+  color: var(--bone);
+  padding: 12px 0 20px;
+}
+
+/* No links found */
+.noLinks {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.95rem;
-  padding: 20px 0;
+  color: var(--slate);
+  font-style: italic;
+  padding: 12px 0;
 }
 
+/* ── Below the hill — living and skipped lists ──────────────────────────── */
+
+.belowHill {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* Collapsible section: <details> */
+.secondarySection {
+  border-top: 1px solid #1e3028;
+}
+
+.secondarySummary {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+  font-size: 0.88rem;
+  color: var(--slate);
+  cursor: pointer;
+  padding: 10px 0;
+  list-style: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.secondarySummary::-webkit-details-marker {
+  display: none;
+}
+
+/* Disclosure triangle drawn in CSS — no icon */
+.secondarySummary::before {
+  content: '▶';
+  font-size: 0.6rem;
+  color: var(--slate);
+  transition: transform 0.15s;
+  flex-shrink: 0;
+}
+
+details[open] .secondarySummary::before {
+  transform: rotate(90deg);
+}
+
+.secondaryRows {
+  padding: 4px 0 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .secondarySummary::before {
+    transition: none;
+  }
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 600px) {
   .page {
-    padding: 20px 12px 120px;
+    padding: 24px 14px 60px;
+  }
+
+  .stoneRow[data-row="2"],
+  .stoneRow[data-row="1"] {
+    /* On narrow screens collapse to single column, all same size */
+    transform: none;
+    opacity: 1;
   }
 
   .controls {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .btnAction {
+    text-align: center;
   }
 }

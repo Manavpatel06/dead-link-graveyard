@@ -1,12 +1,22 @@
 import type { Metadata } from 'next';
-import { Lora } from 'next/font/google';
+import { IM_Fell_English, Atkinson_Hyperlegible } from 'next/font/google';
 import './globals.css';
 
-// Lora — open-licence serif from Google Fonts, self-hosted by next/font
-const lora = Lora({
+// IM Fell English — inscription face for the title, epitaph, stone names
+const imFell = IM_Fell_English({
   subsets: ['latin'],
-  variable: '--font-lora',
+  style: ['normal', 'italic'],
+  variable: '--font-imfell',
   display: 'swap',
+  weight: '400',
+});
+
+// Atkinson Hyperlegible — everything a person reads or operates
+const atkinson = Atkinson_Hyperlegible({
+  subsets: ['latin'],
+  variable: '--font-atkinson',
+  display: 'swap',
+  weight: ['400', '700'],
 });
 
 export const metadata: Metadata = {
@@ -21,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={lora.variable}>
+    <html lang="en" className={`${imFell.variable} ${atkinson.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>

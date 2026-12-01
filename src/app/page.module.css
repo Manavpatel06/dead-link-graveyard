@@ -1,44 +1,54 @@
+/* ── Home page ───────────────────────────────────────────────────────────── */
+
 .page {
-  position: relative;
-  z-index: 1;
   min-height: 100vh;
+  padding: 48px 24px 80px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 16px 120px; /* bottom pad clears the SVG scene */
-}
-
-.card {
-  width: 100%;
+  align-items: flex-start;
   max-width: var(--max-w);
-  background: rgba(28, 28, 46, 0.85);
-  border: 1px solid var(--stone-border);
-  border-radius: 12px;
-  padding: 40px 40px 36px;
-  backdrop-filter: blur(4px);
+  margin: 0 auto;
 }
 
-.heading {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 8px;
-  letter-spacing: -0.02em;
+/* ── Gate + noticeboard layout ───────────────────────────────────────────── */
+.entryRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  width: 100%;
 }
 
+.gateSide {
+  flex-shrink: 0;
+  width: 220px;
+}
+
+.gateSvg {
+  width: 220px;
+  height: auto;
+  display: block;
+}
+
+.noticeboard {
+  flex: 1;
+  min-width: 0;
+  padding-top: 20px;
+}
+
+/* ── Tagline ─────────────────────────────────────────────────────────────── */
 .tagline {
-  color: var(--text-secondary);
-  margin-bottom: 32px;
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 1rem;
-  max-width: 520px;
+  color: var(--slate);
+  margin-bottom: 28px;
+  max-width: 400px;
 }
 
-/* Input section */
+/* ── Input section ───────────────────────────────────────────────────────── */
 .inputSection {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 .fieldGroup {
@@ -48,132 +58,137 @@
 }
 
 .label {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  letter-spacing: 0.04em;
+  color: var(--slate);
 }
 
 .input {
   width: 100%;
-  padding: 10px 14px;
-  background: rgba(10, 10, 18, 0.8);
-  border: 1px solid var(--stone-border);
-  border-radius: var(--radius);
-  color: var(--text-primary);
-  font-family: inherit;
+  padding: 9px 12px;
+  background: #0c1a16;
+  border: 1px solid var(--slate);
+  border-radius: 2px;
+  color: var(--bone);
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.95rem;
-  transition: border-color 0.15s;
+  caret-color: var(--lichen);
+}
+
+.input::placeholder {
+  color: var(--slate);
+  opacity: 0.6;
 }
 
 .input:focus {
   outline: none;
-  border-color: var(--amber);
-}
-
-.input::placeholder {
-  color: var(--text-muted);
+  border-color: var(--lichen);
+  box-shadow: 0 0 0 2px rgba(201, 196, 107, 0.25);
 }
 
 .textarea {
   composes: input;
   resize: vertical;
-  min-height: 120px;
+  min-height: 110px;
   font-size: 0.88rem;
   line-height: 1.5;
 }
 
-.orDivider {
+/* Divider between URL and text entry */
+.orLine {
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+  font-size: 0.8rem;
+  color: var(--slate);
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--text-muted);
-  font-size: 0.82rem;
+  gap: 10px;
 }
 
-.orDivider::before,
-.orDivider::after {
+.orLine::before,
+.orLine::after {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--stone-border);
+  background: #2a3a34;
 }
 
-/* Button row */
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
 .actions {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
-  margin-top: 4px;
 }
 
+/* Primary: Lichen fill, Yew text */
 .btnPrimary {
-  padding: 10px 24px;
-  background: var(--amber);
+  padding: 9px 22px;
+  background: var(--lichen);
   border: none;
-  border-radius: var(--radius);
-  color: #000;
-  font-family: inherit;
+  border-radius: 2px;
+  color: var(--yew);
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s;
-}
-
-.btnPrimary:hover {
-  background: var(--amber-dim);
 }
 
 .btnPrimary:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-.btnPrimary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
-}
-
+/* Secondary: Slate border, Bone text on Yew */
 .btnSecondary {
-  padding: 10px 20px;
+  padding: 9px 22px;
   background: transparent;
-  border: 1px solid var(--stone-border);
-  border-radius: var(--radius);
-  color: var(--text-secondary);
-  font-family: inherit;
+  border: 1px solid var(--slate);
+  border-radius: 2px;
+  color: var(--bone);
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.95rem;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
 }
 
-.btnSecondary:hover {
-  border-color: var(--amber);
-  color: var(--amber);
+.btnSecondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.btnSecondary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
-}
-
+/* Error */
 .error {
-  margin-top: 12px;
-  padding: 10px 14px;
-  background: rgba(158, 96, 96, 0.12);
-  border: 1px solid rgba(158, 96, 96, 0.3);
-  border-radius: var(--radius);
-  color: #e09090;
+  font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.88rem;
+  color: var(--bone);
+  background: #1a0d0b;
+  border: 1px solid var(--oxblood);
+  border-radius: 2px;
+  padding: 8px 12px;
 }
 
+/* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 600px) {
-  .card {
-    padding: 24px 18px 24px;
+  .page {
+    padding: 28px 16px 60px;
   }
 
-  .heading {
-    font-size: 1.5rem;
+  .entryRow {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .gateSide {
+    width: 100%;
+  }
+
+  .gateSvg {
+    width: 100%;
+    max-width: 280px;
+  }
+
+  .noticeboard {
+    padding-top: 0;
+    width: 100%;
   }
 
   .actions {
@@ -183,7 +198,7 @@
 
   .btnPrimary,
   .btnSecondary {
-    width: 100%;
     text-align: center;
+    width: 100%;
   }
 }

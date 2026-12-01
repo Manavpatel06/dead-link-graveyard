@@ -7,7 +7,6 @@ import type { LinkResult, EpitaphSummary } from '@/lib/types';
 import { parseSSEBuffer } from '@/lib/stream/sseParser';
 import { patchMarkdown } from '@/lib/patch/markdown';
 import { patchHtml } from '@/lib/patch/html';
-import GraveyardScene from '@/components/GraveyardScene';
 import Tombstone from '@/components/Tombstone';
 import LinkRow from '@/components/LinkRow';
 import Epitaph from '@/components/Epitaph';
@@ -65,7 +64,7 @@ const initialState: GraveyardState = {
   errorMsg: '',
 };
 
-// ── Submission storage key ─────────────────────────────────────────────────
+// ── Submission storage ─────────────────────────────────────────────────────
 
 const SUBMISSION_KEY = 'dlg-submission';
 
@@ -84,26 +83,38 @@ function clearSubmission(): void {
   if (typeof window === 'undefined') return;
   try {
     sessionStorage.removeItem(SUBMISSION_KEY);
-  } catch {
-    // ignore
-  }
+  } catch { /* ignore */ }
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────
+// ── Hillside layout helper ──────────────────────────────────────────────────
+// Distribute stones across 3 rows: front (row 0), middle (row 1), back (row 2).
+// Front row holds the most stones; back rows are smaller by count.
+function distributeToRows<T>(items: T[]): [T[], T[], T[]] {
+  const total = items.length;
+  if (total === 0) return [[], [], []];
+
+  // Target: roughly 50% front, 30% middle, 20% back
+  const backCount   = Math.floor(total * 0.20);
+  const midCount    = Math.floor(total * 0.30);
+  const frontCount  = total - backCount - midCount;
+
+  return [
+    items.slice(0, frontCount),
+    items.slice(frontCount, frontCount + midCount),
+    items.slice(frontCount + midCount),
+  ];
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────
 
 export default function GraveyardPage() {
   const router = useRouter();
   const [state, dispatch] = useReducer(reducer, initialState);
-  // Read from sessionStorage once (useState initializer only runs on first render).
-  // We do NOT delete the key here — only after fetch begins — so a hard refresh
-  // can still re-read it.  Under React Strict Mode the initializer may run twice
-  // in dev, but reads without side-effects are safe.
   const [submission] = useState<{ type: string; input: string } | null>(readSubmission);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!submission) {
-      // Nothing to work with — send the user back to the home page.
       router.replace('/');
       return;
     }
@@ -120,7 +131,6 @@ export default function GraveyardPage() {
           signal: controller.signal,
         });
 
-        // Request sent successfully — safe to clear the stored submission now.
         clearSubmission();
 
         if (!res.ok) {
@@ -143,8 +153,6 @@ export default function GraveyardPage() {
           if (done) break;
           buf += decoder.decode(value, { stream: true });
 
-          // ── Bug fix: use parseSSEBuffer which returns the event name from the
-          //    SSE `event:` line, not from a field inside the JSON payload.
           const { events, remainder } = parseSSEBuffer(buf);
           buf = remainder;
 
@@ -164,24 +172,21 @@ export default function GraveyardPage() {
         if ((err as Error).name === 'AbortError') return;
         dispatch({
           type: 'ERROR',
-          msg: 'Stream connection lost. Partial results are shown below.',
+          msg: 'Stream connection lost. Partial results are shown below. Try digging again.',
         });
       }
     }
 
     void stream(submission);
-
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submission]); // submission is set once from sessionStorage; re-run if it changes
+  }, [submission]);
 
   // ── Derived values ───────────────────────────────────────────────────────
 
   const { status, total, results, summary, errorMsg, capped } = state;
   const inProgress = status === 'running';
-  const isDone = status === 'done';
+  const isDone     = status === 'done';
 
   const tombstones = results.filter(
     (r): r is Extract<LinkResult, { type: 'dead' | 'timeout' }> =>
@@ -209,167 +214,186 @@ export default function GraveyardPage() {
 
   const replacements = new Map(resurrectedPairs.map((p) => [p.url, p.archiveUrl]));
 
-  const subType = submission?.type ?? '';
-  const canDownload =
-    isDone &&
-    resurrectedPairs.length > 0 &&
-    submission !== null &&
+  const subType    = submission?.type ?? '';
+  const canDownload = isDone && resurrectedPairs.length > 0 && submission !== null &&
     (subType === 'markdown' || subType === 'html');
-
-  const docLabel = subType === 'markdown' ? 'Markdown' : 'HTML';
+  const docLabel   = subType === 'markdown' ? 'Markdown' : 'HTML';
 
   function handleDownload() {
     if (!submission) return;
-    const patched =
-      submission.type === 'markdown'
-        ? patchMarkdown(submission.input, replacements)
-        : patchHtml(submission.input, replacements);
-    const ext = submission.type === 'markdown' ? 'md' : 'html';
+    const patched = submission.type === 'markdown'
+      ? patchMarkdown(submission.input, replacements)
+      : patchHtml(submission.input, replacements);
+    const ext  = submission.type === 'markdown' ? 'md' : 'html';
     const blob = new Blob([patched], { type: 'text/plain;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
     a.download = `mended.${ext}`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
 
-  const checked = results.length;
+  const checked        = results.length;
   const displaySummary = summary ?? EMPTY_SUMMARY;
 
+  // Hillside distribution
+  const [frontRow, midRow, backRow] = distributeToRows(tombstones);
+  // On narrow screens the row scaling is removed in CSS; we still keep
+  // the row structure so the DOM order (back = highest, front = lowest) holds.
+
+  // No dead links — good outcome state
+  const allAlive = isDone && tombstones.length === 0 && livingRows.length > 0;
+
+  // Living list open by default only when no dead links
+  const livingOpen = allAlive;
+
   return (
-    <>
-      <GraveyardScene />
-      <main className={styles.page} id="main-content">
-        <div className={styles.inner}>
+    <main className={styles.page} id="main-content">
+      <div className={styles.inner}>
 
-          {/* Page header */}
-          <header className={styles.pageHeader}>
-            <h1 className={styles.pageTitle}>The Graveyard</h1>
-            <Link href="/" className={styles.backLink} aria-label="Dig another page">
-              ← Dig another
-            </Link>
-          </header>
+        {/* Back link */}
+        <Link href="/" className={styles.backLink} aria-label="Dig another page">
+          Dig another
+        </Link>
 
-          {/* Capped notice */}
-          {capped && (
-            <div role="note" style={{ color: 'var(--amber)', fontSize: '0.85rem' }}>
-              Input contained more than 200 links — only the first 200 were checked.
-            </div>
-          )}
+        {/* Capped notice */}
+        {capped && (
+          <p role="note" className={styles.cappedNote}>
+            Input contained more than 200 links — only the first 200 were checked.
+          </p>
+        )}
 
-          {/* Epitaph / progress */}
-          <Epitaph
-            summary={displaySummary}
-            inProgress={inProgress}
-            checked={checked}
-            total={total}
-          />
+        {/* Epitaph sentence — IM Fell, top of page */}
+        <Epitaph
+          summary={displaySummary}
+          inProgress={inProgress}
+          checked={checked}
+          total={total}
+        />
 
-          {/* Controls: copy-all and download */}
-          {isDone && resurrectedPairs.length > 0 && (
-            <div className={styles.controls} role="group" aria-label="Export controls">
-              <CopyButton
-                text={copyAllText}
-                label="Copy all fixes"
-              />
-              {canDownload && (
-                <button
-                  type="button"
-                  className={styles.btnDownload}
-                  onClick={handleDownload}
-                  aria-label={`Download mended ${docLabel}`}
-                >
-                  <span aria-hidden="true">↓</span>
-                  {`Download mended ${docLabel}`}
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Error banner */}
-          {status === 'error' && (
-            <div className={styles.errorBanner} role="alert">
-              {errorMsg}
-            </div>
-          )}
-
-          {/* Results — aria-live region */}
-          <div
-            aria-live="polite"
-            aria-label="Link check results"
-            aria-relevant="additions"
-          >
-            {/* Tombstones */}
-            {tombstones.length > 0 && (
-              <section
-                role="region"
-                aria-label={`Dead links — ${tombstones.length} tombstone${tombstones.length !== 1 ? 's' : ''}`}
+        {/* Controls: copy-all and download */}
+        {isDone && resurrectedPairs.length > 0 && (
+          <div className={styles.controls} role="group" aria-label="Export controls">
+            <CopyButton text={copyAllText} label="Copy all fixes" />
+            {canDownload && (
+              <button
+                type="button"
+                className={styles.btnAction}
+                onClick={handleDownload}
+                aria-label={`Download mended ${docLabel}`}
               >
-                <div className={styles.sectionHeading}>
-                  Dead links ({tombstones.length})
-                </div>
-                <div className={styles.tombstoneList}>
-                  {tombstones.map((r) => (
-                    <Tombstone key={r.url} result={r} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Alive / redirected */}
-            {livingRows.length > 0 && (
-              <section
-                role="region"
-                aria-label={`Still among the living — ${livingRows.length} link${livingRows.length !== 1 ? 's' : ''}`}
-                style={{ marginTop: tombstones.length > 0 ? 24 : 0 }}
-              >
-                <details className={styles.aliveSection}>
-                  <summary className={styles.aliveSummary}>
-                    Still among the living ({livingRows.length})
-                  </summary>
-                  <div className={styles.aliveRows} role="list">
-                    {livingRows.map((r) => (
-                      <LinkRow key={r.url} result={r} />
-                    ))}
-                  </div>
-                </details>
-              </section>
-            )}
-
-            {/* Skipped links — quiet separate list */}
-            {skippedRows.length > 0 && (
-              <section
-                role="region"
-                aria-label={`Not checked — ${skippedRows.length} link${skippedRows.length !== 1 ? 's' : ''}`}
-                style={{ marginTop: (tombstones.length > 0 || livingRows.length > 0) ? 24 : 0 }}
-              >
-                <details className={styles.aliveSection}>
-                  <summary className={styles.aliveSummary}>
-                    Not checked ({skippedRows.length})
-                  </summary>
-                  <div className={styles.aliveRows} role="list">
-                    {skippedRows.map((r) => (
-                      <LinkRow key={r.url} result={r} />
-                    ))}
-                  </div>
-                </details>
-              </section>
-            )}
-
-            {/* Empty states */}
-            {isDone && tombstones.length === 0 && livingRows.length === 0 && skippedRows.length === 0 && (
-              <p className={styles.empty}>No links found in your input.</p>
-            )}
-
-            {isDone && tombstones.length === 0 && livingRows.length > 0 && (
-              <p className={styles.empty} style={{ marginTop: 12 }}>
-                All links are alive — nothing to bury.
-              </p>
+                {`Download mended ${docLabel}`}
+              </button>
             )}
           </div>
+        )}
+
+        {/* Error banner */}
+        {status === 'error' && (
+          <div className={styles.errorBanner} role="alert">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* aria-live region for streaming results */}
+        <div
+          aria-live="polite"
+          aria-label="Link check results"
+          aria-relevant="additions"
+        >
+
+          {/* Good outcome — no dead links */}
+          {allAlive && (
+            <p className={styles.allAlive}>
+              Every link survived. Nothing to bury.
+            </p>
+          )}
+
+          {/* No links found at all */}
+          {isDone && tombstones.length === 0 && livingRows.length === 0 && skippedRows.length === 0 && (
+            <p className={styles.noLinks}>No links were found in your input.</p>
+          )}
+
+          {/* Hillside — dead links as tombstones */}
+          {tombstones.length > 0 && (
+            <section aria-labelledby="dead-links-heading">
+              <h2
+                id="dead-links-heading"
+                style={{
+                  fontFamily: 'var(--font-atkinson), system-ui, sans-serif',
+                  fontSize: '0.85rem',
+                  fontWeight: 400,
+                  color: 'var(--slate)',
+                  marginBottom: '10px',
+                }}
+              >
+                Dead links ({tombstones.length})
+              </h2>
+              <div className={styles.hillside}>
+                <div className={styles.rows}>
+                  {/* Rows: back (index 2) first in DOM so they're behind in stacking */}
+                  {backRow.length > 0 && (
+                    <div className={styles.stoneRow} data-row="2" role="list" aria-label="Dead links, back row">
+                      {backRow.map((r) => (
+                        <Tombstone key={r.url} result={r} />
+                      ))}
+                    </div>
+                  )}
+                  {midRow.length > 0 && (
+                    <div className={styles.stoneRow} data-row="1" role="list" aria-label="Dead links, middle row">
+                      {midRow.map((r) => (
+                        <Tombstone key={r.url} result={r} />
+                      ))}
+                    </div>
+                  )}
+                  {frontRow.length > 0 && (
+                    <div className={styles.stoneRow} data-row="0" role="list" aria-label="Dead links, front row">
+                      {frontRow.map((r) => (
+                        <Tombstone key={r.url} result={r} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <hr className={styles.groundLine} aria-hidden="true" />
+              </div>
+            </section>
+          )}
 
         </div>
-      </main>
-    </>
+
+        {/* Below the hill: living and skipped, collapsed by default */}
+        <div className={styles.belowHill}>
+          {livingRows.length > 0 && (
+            <details
+              className={styles.secondarySection}
+              open={livingOpen}
+            >
+              <summary className={styles.secondarySummary}>
+                Still living ({livingRows.length})
+              </summary>
+              <ul className={styles.secondaryRows} role="list">
+                {livingRows.map((r) => (
+                  <LinkRow key={r.url} result={r} />
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {skippedRows.length > 0 && (
+            <details className={styles.secondarySection}>
+              <summary className={styles.secondarySummary}>
+                Not checked ({skippedRows.length})
+              </summary>
+              <ul className={styles.secondaryRows} role="list">
+                {skippedRows.map((r) => (
+                  <LinkRow key={r.url} result={r} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+
+      </div>
+    </main>
   );
 }

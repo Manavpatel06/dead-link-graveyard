@@ -9,8 +9,8 @@ interface EpitaphProps {
 }
 
 /**
- * Summary line shown above the graveyard.
- * While in progress: live counter. When done: full epitaph.
+ * One sentence across the top in the inscription face.
+ * While streaming: running count. When done: the full epitaph.
  */
 export default function Epitaph({
   summary,
@@ -27,7 +27,7 @@ export default function Epitaph({
         aria-label={`Examining links: ${checked} of ${total} done`}
       >
         <div className={styles.progress}>
-          <span className={styles.spinner} aria-hidden="true" />
+          <span className={styles.dot} aria-hidden="true" />
           Examined {checked} of {total}…
         </div>
       </div>
@@ -36,6 +36,48 @@ export default function Epitaph({
 
   const { total: t, alive, redirected, dead, resurrected, lost, timedOut, skipped } = summary;
 
+  // Build the epitaph sentence from parts
+  const parts: React.ReactNode[] = [];
+
+  parts.push(<span key="intro">Here lie {t} links. </span>);
+  parts.push(<span key="alive">{alive} alive</span>);
+
+  if (redirected > 0) {
+    parts.push(<span key="sep-redir" aria-hidden="true">{' · '}</span>);
+    parts.push(<span key="redir">{redirected} redirected</span>);
+  }
+
+  if (dead > 0) {
+    parts.push(<span key="sep-dead" aria-hidden="true">{' · '}</span>);
+    parts.push(
+      <span key="dead" className={styles.dead}>{dead} dead</span>
+    );
+  }
+
+  if (timedOut > 0) {
+    parts.push(<span key="sep-to" aria-hidden="true">{' · '}</span>);
+    parts.push(<span key="to">{timedOut} timed out</span>);
+  }
+
+  if (resurrected > 0) {
+    parts.push(<span key="sep-risen" aria-hidden="true">{' · '}</span>);
+    parts.push(
+      <span key="risen" className={styles.resurrected}>{resurrected} resurrected</span>
+    );
+  }
+
+  if (lost > 0) {
+    parts.push(<span key="sep-lost" aria-hidden="true">{' · '}</span>);
+    parts.push(
+      <span key="lost" className={styles.lost}>{lost} lost for good</span>
+    );
+  }
+
+  if (skipped > 0) {
+    parts.push(<span key="sep-skip" aria-hidden="true">{' · '}</span>);
+    parts.push(<span key="skip">{skipped} skipped</span>);
+  }
+
   return (
     <div
       className={styles.epitaph}
@@ -43,55 +85,7 @@ export default function Epitaph({
       aria-label="Dig summary"
       aria-live="polite"
     >
-      <span>Here lie {t} links. </span>
-      <span className={`${styles.stat} ${styles.alive}`}>
-        <span aria-hidden="true">●</span>
-        <span>{alive} alive</span>
-      </span>
-      {redirected > 0 && (
-        <>
-          <span className={styles.separator}>·</span>
-          <span className={styles.stat}>
-            <span>{redirected} redirected</span>
-          </span>
-        </>
-      )}
-      <span className={styles.separator}>·</span>
-      <span className={`${styles.stat} ${styles.dead}`}>
-        <span aria-hidden="true">✝</span>
-        <span>{dead} dead</span>
-      </span>
-      {timedOut > 0 && (
-        <>
-          <span className={styles.separator}>·</span>
-          <span className={styles.stat}>{timedOut} timed out</span>
-        </>
-      )}
-      {resurrected > 0 && (
-        <>
-          <span className={styles.separator}>·</span>
-          <span className={`${styles.stat} ${styles.risen}`}>
-            <span aria-hidden="true">↑</span>
-            <span>{resurrected} resurrected</span>
-          </span>
-        </>
-      )}
-      {lost > 0 && (
-        <>
-          <span className={styles.separator}>·</span>
-          <span className={`${styles.stat} ${styles.lost}`}>
-            <span>{lost} lost for good</span>
-          </span>
-        </>
-      )}
-      {skipped > 0 && (
-        <>
-          <span className={styles.separator}>·</span>
-          <span className={`${styles.stat} ${styles.skipped}`}>
-            <span>{skipped} skipped</span>
-          </span>
-        </>
-      )}
+      {parts}
     </div>
   );
 }

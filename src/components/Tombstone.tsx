@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { LinkResult } from '@/lib/types';
 import CopyButton from './CopyButton';
 import MotionWrapper from './MotionWrapper';
+import { getStoneAttrs, stonePath } from './stoneShape';
 import styles from './Tombstone.module.css';
 
 type DeadOrTimeout = Extract<LinkResult, { type: 'dead' | 'timeout' }>;
@@ -17,101 +18,144 @@ function formatYear(iso?: string): string {
   return iso.slice(0, 4);
 }
 
+function firstSeenYear(iso?: string): number | undefined {
+  if (!iso) return undefined;
+  const y = parseInt(iso.slice(0, 4), 10);
+  return isNaN(y) ? undefined : y;
+}
+
 /**
- * Tombstone card for dead or timed-out links.
- * Shows link name, host, cause of death, archive dates,
- * and resurrection controls when a snapshot is available.
+ * Tombstone — an SVG headstone shape (arched / shouldered / obelisk) derived
+ * from the URL hash, with lichen spots, lean, and broken top for lost links.
+ * Text lives as real DOM text beneath the SVG for screen readers and copy-paste.
  */
 export default function Tombstone({ result }: TombstoneProps) {
   const [risen, setRisen] = useState(false);
 
   const display = result.text ?? result.url;
   let host = '';
-  try {
-    host = new URL(result.url).hostname;
-  } catch {
-    host = result.url;
-  }
+  try { host = new URL(result.url).hostname; } catch { host = result.url; }
 
   const cause = result.type === 'dead' ? result.cause : 'Timed out';
-  const firstSeen = result.type === 'dead' ? result.firstSeen : undefined;
+  const firstSeen   = result.type === 'dead' ? result.firstSeen   : undefined;
   const lastSeenAlive = result.type === 'dead' ? result.lastSeenAlive : undefined;
 
   const hasSnapshot = result.snapshot.found;
-  const archiveUrl = hasSnapshot ? result.snapshot.default.url : undefined;
-  const degraded = hasSnapshot && result.snapshot.degraded === true;
+  const archiveUrl  = hasSnapshot ? result.snapshot.default.url : undefined;
+  const degraded    = hasSnapshot && result.snapshot.degraded === true;
+  const isLost      = !hasSnapshot;
 
-  const isLost = !hasSnapshot;
+  const yr    = firstSeenYear(firstSeen);
+  const attrs = getStoneAttrs(result.url, yr);
+  const { shape, widthPx, heightPx, leanDeg, lichenPositions } = attrs;
+  const path  = stonePath(shape, widthPx, heightPx, isLost);
+
+  // Wisp position: beside the stone (not risen) or above cap (risen)
+  const wispY = risen ? -10 : heightPx - 20;
 
   return (
     <MotionWrapper animation="riseIn">
       <article
-        className={`${styles.stone} ${risen ? styles.risen : ''} ${isLost ? styles.lost : ''}`}
-        aria-label={`Dead link: ${display}`}
+        className={styles.stoneItem}
+        aria-label={`${isLost ? 'Lost' : hasSnapshot ? 'Resurrected' : 'Dead'} link: ${display}`}
+        style={{ width: `${widthPx + 2}px` }}
       >
-        {/* Cause chip + name */}
-        <div className={styles.header}>
-          <div>
-            <div className={styles.name}>{display}</div>
-            <div className={styles.host}>{host}</div>
-          </div>
-          <span className={styles.cause} aria-label={`Cause of death: ${cause}`}>
-            <span aria-hidden="true">✝</span> {cause}
-          </span>
-        </div>
+        {/* SVG stone shape */}
+        <svg
+          className={styles.stoneSvg}
+          viewBox={`0 0 ${widthPx} ${heightPx}`}
+          width={widthPx}
+          height={heightPx}
+          aria-hidden="true"
+          style={{
+            transform: leanDeg !== 0 ? `rotate(${leanDeg}deg)` : undefined,
+            transformOrigin: 'bottom center',
+            overflow: 'visible',
+          }}
+        >
+          {/* Stone body */}
+          <path d={path} fill="#1c2e28" stroke="#2a3e36" strokeWidth="1.5" />
 
-        {/* Archive dates */}
-        {(firstSeen ?? lastSeenAlive) ? (
-          <div className={styles.dates}>
-            {firstSeen && (
-              <span>
-                <span className={styles.dateLabel}>First seen </span>
-                <span className={styles.dateValue}>{formatYear(firstSeen)}</span>
-              </span>
-            )}
-            {lastSeenAlive && (
-              <span>
-                <span className={styles.dateLabel}>Last seen alive </span>
-                <span className={styles.dateValue}>{formatYear(lastSeenAlive)}</span>
-              </span>
-            )}
-          </div>
-        ) : isLost ? (
-          <div className={styles.noCapture}>Lost — no archive copy found</div>
-        ) : null}
-
-        {/* Degraded warning */}
-        {degraded && (
-          <div className={styles.degradedBanner} role="note">
-            Best available copy, may not show the page
-          </div>
-        )}
-
-        {/* Actions */}
-        {hasSnapshot && archiveUrl && (
-          <div className={styles.actions}>
-            <a
-              href={archiveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.resurrectBtn}
-              onClick={() => setRisen(true)}
-              aria-label={`Resurrect: open archived copy of ${display}`}
-            >
-              <span aria-hidden="true">↑</span>
-              Resurrect
-            </a>
-            <CopyButton
-              text={archiveUrl}
-              label={`Copy archive link for ${display}`}
+          {/* Lichen spots — Lichen colour, age-derived */}
+          {lichenPositions.map((pos, i) => (
+            <circle
+              key={i}
+              cx={pos.cx}
+              cy={pos.cy}
+              r={3}
+              fill="#C9C46B"
+              opacity="0.6"
             />
-            {risen && (
-              <span className={styles.risenLabel} aria-live="polite">
-                ✦ Risen
-              </span>
-            )}
+          ))}
+
+          {/* Wisp — Wisp colour, only when resurrectable or risen */}
+          {hasSnapshot && (
+            <ellipse
+              cx={widthPx - 8}
+              cy={wispY}
+              rx={6}
+              ry={4}
+              fill="#7FE3D0"
+              opacity="0.85"
+              className={risen ? styles.wispLift : undefined}
+            />
+          )}
+        </svg>
+
+        {/* Inscription panel — real DOM text */}
+        <div className={styles.inscription}>
+          {/* Screen-reader label is on the <li>; visible text below */}
+          <div className={styles.stoneName} aria-hidden="true">
+            {display}
           </div>
-        )}
+
+          <div className={styles.stoneHost}>{host}</div>
+
+          <div
+            className={risen ? styles.stoneCauseRisen : styles.stoneCause}
+            aria-label={`Cause: ${cause}`}
+          >
+            {cause}
+          </div>
+
+          {(firstSeen ?? lastSeenAlive) ? (
+            <div className={styles.stoneDates}>
+              {firstSeen && (
+                <span>First seen {formatYear(firstSeen)}</span>
+              )}
+              {lastSeenAlive && (
+                <span>Last seen alive {formatYear(lastSeenAlive)}</span>
+              )}
+            </div>
+          ) : isLost ? (
+            <div className={styles.stoneNoCapture}>Lost — no archive copy found</div>
+          ) : null}
+
+          {degraded && (
+            <div className={styles.stoneDegraded}>
+              Best available — may not show the page
+            </div>
+          )}
+
+          {hasSnapshot && archiveUrl && (
+            <div className={styles.stoneActions}>
+              <a
+                href={archiveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.resurrectLink}
+                onClick={() => setRisen(true)}
+                aria-label={`Open archived copy of ${display}`}
+              >
+                Open archived copy
+              </a>
+              <CopyButton
+                text={archiveUrl}
+                label={`Copy archive link for ${display}`}
+              />
+            </div>
+          )}
+        </div>
       </article>
     </MotionWrapper>
   );
