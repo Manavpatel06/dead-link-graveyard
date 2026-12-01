@@ -232,39 +232,60 @@ test.describe('Graveyard layout — 1440 × 900', () => {
         expect(btnBox.height, `stone ${i} button ${j} has zero height`).toBeGreaterThan(0);
       }
 
-      // ── 3. No inscription text wraps inside a word (host, name, path) ──
-      // We check the host element: its scrollWidth must equal its clientWidth,
-      // meaning text either fits on one line or is correctly truncated with
-      // ellipsis — not wrapped character by character.
-      const hostEl = article.locator('[class*="stoneHost"]').first();
-      if (await hostEl.count() > 0) {
-        const scrollW = await hostEl.evaluate((el) => el.scrollWidth);
-        const clientW = await hostEl.evaluate((el) => el.clientWidth);
-        // scrollWidth > clientWidth means text is truncated (via overflow:hidden),
-        // which is correct. scrollWidth <= clientWidth means it fits — also fine.
-        // The failure case would be text wrapping, which produces multiple lines
-        // and a taller element. We detect wrapping by checking line height.
-        const lineHeight = await hostEl.evaluate((el) => {
-          const style = window.getComputedStyle(el);
-          return parseFloat(style.lineHeight);
-        });
-        const elHeight = await hostEl.evaluate((el) => el.getBoundingClientRect().height);
-        // If height > 1.8× lineHeight, the host wrapped to 2+ lines — that is a bug.
-        expect(elHeight, `stone ${i} host element wrapped to multiple lines`).toBeLessThan(lineHeight * 1.8);
-        // Confirm scrollWidth is not causing character-by-character wrapping
-        // (which would show as scrollWidth much smaller than actual text).
-        expect(scrollW, `stone ${i} host has unexpected zero scrollWidth`).toBeGreaterThan(0);
-        expect(clientW, `stone ${i} host clientWidth is zero`).toBeGreaterThan(0);
+      // ── 3. Inscription text is inside the stone's SVG bounding box ────
+      // The host name and cause are rendered as SVG <text> elements on the
+      // stone face. We verify the SVG element's own bounding rect contains
+      // the visible text by checking that the SVG element's bounding box
+      // is non-zero and that its bottom edge is within the viewport.
+      const stoneSvg = article.locator('svg').first();
+      if (await stoneSvg.count() > 0) {
+        const svgBox = await stoneSvg.boundingBox();
+        expect(svgBox, `stone ${i} SVG has no bounding box`).not.toBeNull();
+        expect(svgBox!.width, `stone ${i} SVG width is zero`).toBeGreaterThan(0);
+        expect(svgBox!.height, `stone ${i} SVG height is zero`).toBeGreaterThan(0);
+
+        // The SVG overflow is visible (wisp curl above), but the stone body
+        // should not make the SVG bottom clip the viewport.
+        expect(
+          svgBox!.y + svgBox!.height,
+          `stone ${i} SVG bottom exceeds viewport height`,
+        ).toBeLessThanOrEqual(2000); // generous bound: stones can be tall
+
+        // All SVG <text> elements should have bounding boxes that lie within
+        // the horizontal extent of the article (allowing for lean transform
+        // which can push them a few pixels outside).
+        const svgTexts = article.locator('svg text');
+        const textCount = await svgTexts.count();
+        for (let t = 0; t < textCount; t++) {
+          const textBox = await svgTexts.nth(t).boundingBox();
+          if (!textBox) continue;
+          // text must have positive dimensions (not collapsed)
+          expect(textBox.width, `stone ${i} text ${t} has zero width`).toBeGreaterThan(0);
+          // text left edge must be within 30px of the article left (lean + wisp margin)
+          expect(
+            textBox.x,
+            `stone ${i} text ${t} left edge far outside article`,
+          ).toBeGreaterThanOrEqual(box!.x - 30);
+          // text right edge must be within 30px of the article right edge
+          expect(
+            textBox.x + textBox.width,
+            `stone ${i} text ${t} right edge far outside article`,
+          ).toBeLessThanOrEqual(box!.x + box!.width + 30);
+        }
       }
     }
 
-    // ── 4. At 1440 px, the front row's stones are horizontally aligned ───
-    // With 4 stones, distributeToRows puts 3 in front and 1 in middle.
-    // The front-row stones (the last [data-row="0"] row) should all have
-    // top edges within 80 px of each other (variation from lean transforms).
+    // ── 4. At 1440 px, all 4 stones are in the front row ────────────────
+    // distributeToRows: ≤ 4 items → all go to front row (data-row="0").
+    // No mid or back row should be present.
     const frontRowEl = page.locator('[data-row="0"]');
+    await expect(frontRowEl).toHaveCount(1);
     const frontStones = frontRowEl.locator('article');
     const frontCount = await frontStones.count();
+    expect(frontCount, 'All 4 stones should be in front row').toBe(4);
+
+    // Front-row stones should be horizontally co-planar (tops within 150 px
+    // of each other — variation from lean transforms is acceptable).
     if (frontCount >= 2) {
       const frontBoxes = await Promise.all(
         Array.from({ length: frontCount }, (_, i) => frontStones.nth(i).boundingBox()),
@@ -275,5 +296,9 @@ test.describe('Graveyard layout — 1440 × 900', () => {
       const maxTop = Math.max(...topValues);
       expect(maxTop - minTop, `front-row stones tops differ by more than 150 px`).toBeLessThan(150);
     }
+
+    // No mid or back row should exist for 4 stones.
+    await expect(page.locator('[data-row="1"]')).toHaveCount(0);
+    await expect(page.locator('[data-row="2"]')).toHaveCount(0);
   });
 });

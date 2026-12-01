@@ -2,7 +2,7 @@
 
 .page {
   min-height: 100vh;
-  padding: 40px 24px 80px;
+  padding: 40px 24px 48px;
 }
 
 .inner {
@@ -50,7 +50,6 @@
   padding: 7px 18px;
   background: transparent;
   border: 1px solid var(--slate);
-  border-radius: 2px;
   color: var(--bone);
   font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.88rem;
@@ -69,7 +68,6 @@
   color: var(--bone);
   background: #1a0d0b;
   border: 1px solid var(--oxblood);
-  border-radius: 2px;
   padding: 10px 14px;
 }
 
@@ -78,20 +76,18 @@
  * Stones are arranged in up to 3 rows on a hillside.
  * Back rows scale down and get paler (perspective illusion).
  * Row 0 = front (full size), row 1 = middle, row 2 = back (smallest/palest).
+ *
+ * Each row group contains:
+ *   .stoneRow  — the CSS grid of stones
+ *   .groundLine — a 1-2px Slate horizontal rule that the stones stand on
+ *
+ * The row groups stack with flex-direction:column so back rows appear above
+ * front rows on the page, giving the hillside illusion.
  */
 
 .hillside {
   position: relative;
   width: 100%;
-}
-
-/* The ground line — a Slate horizontal rule */
-.groundLine {
-  width: 100%;
-  height: 2px;
-  background: var(--slate);
-  margin: 0;
-  border: none;
 }
 
 .rows {
@@ -100,15 +96,30 @@
   gap: 0;
 }
 
+/* Wrapper for one row + its ground line */
+.rowGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Ground line — Slate, sits under the row's stones */
+.groundLine {
+  width: 100%;
+  height: 2px;
+  background: var(--slate);
+  margin: 0;
+  border: none;
+  opacity: 0.6;
+}
+
 /*
  * Each row is a CSS grid that auto-fills with stones.
- * minmax(220px, 1fr) means: each stone is at least 220 px wide and stones
- * expand to fill the row. At 1440 px content width, four 220 px stones fit
- * in one row with space to spare. At 360 px, one stone per row.
+ * minmax(180px, 1fr): at 1200px content width, up to 6 stones per row;
+ * at 360px, one stone per row (which fills the column).
  */
 .stoneRow {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
   padding: 8px 0 0;
   align-items: end;
@@ -210,7 +221,7 @@ details[open] .secondarySummary::before {
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 600px) {
   .page {
-    padding: 24px 14px 60px;
+    padding: 24px 14px 36px;
   }
 
   /* Grid auto-fill already collapses to one column; remove perspective transforms */

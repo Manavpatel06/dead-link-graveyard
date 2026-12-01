@@ -1,6 +1,16 @@
 /**
  * Derives stable visual attributes for a tombstone from its URL.
  * Pure function — no React imports — so it can be tested independently.
+ *
+ * Stone text is rendered as SVG <text> elements on the stone face.
+ * The viewBox is wide and tall enough for all inscription lines.
+ *
+ * SVG coordinate system: viewBox "0 0 110 280" (arched/shouldered) or
+ * "0 0 110 300" (obelisk). The stone cap occupies the top ~40% of the
+ * viewBox height; text fills the remaining ~60%.
+ *
+ * At a 220px DOM width the scale factor is 220/110 = 2.0, so an SVG
+ * font-size of 9 renders at ~18px — legible and within the stone face.
  */
 
 /** djb2 hash → stable integer from a URL string */
@@ -15,14 +25,36 @@ export function urlHash(url: string): number {
 
 export type StoneShape = 'arched' | 'shouldered' | 'obelisk';
 
+/** A line of inscription text to be rendered on the stone face. */
+export interface InscriptionLine {
+  text: string;
+  /** SVG fill colour */
+  fill: string;
+  /** Additional SVG attributes as key-value pairs */
+  attrs?: Record<string, string>;
+}
+
+/** A lichen patch: an ellipse near the stone base. */
+export interface LichenPatch {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  /** Rotation angle in degrees */
+  rotate: number;
+}
+
 export interface StoneAttrs {
   shape: StoneShape;
-  widthPx: number;         // SVG viewbox width (stone proportions)
-  heightPx: number;        // SVG viewbox height (stone proportions)
-  containerWidthPx: number; // DOM container width (220–300 px); SVG scales to fill this
+  /** SVG viewBox width (always 110) */
+  widthPx: number;
+  /** SVG viewBox height (280 for arched/shouldered, 300 for obelisk) */
+  heightPx: number;
   leanDeg: number;          // positive = right, negative = left
   lichenCount: number;
-  lichenPositions: Array<{ cx: number; cy: number }>;
+  lichenPatches: LichenPatch[];
+  /** Y coordinate of the stone cap bottom edge (where text begins) */
+  capBottomY: number;
 }
 
 /**
@@ -37,14 +69,12 @@ export function getStoneAttrs(url: string, firstSeenYear?: number): StoneAttrs {
   const shapes: StoneShape[] = ['arched', 'shouldered', 'obelisk'];
   const shape = shapes[shapeIdx];
 
-  // SVG viewbox size (determines stone proportions, not DOM size)
-  // width 60–90, height 90–140
-  const widthPx  = 60 + (h % 3) * 15; // 60, 75, 90
-  const heightPx = 90 + ((h >> 2) % 4) * 14; // 90, 104, 118, 132 (approx)
+  // Fixed viewBox dimensions — wide enough for inscription text
+  const widthPx = 110;
+  const heightPx = shape === 'obelisk' ? 300 : 280;
 
-  // DOM container width (220–300 px): what the browser actually lays out.
-  // The SVG viewBox preserves its aspect ratio inside this width.
-  const containerWidthPx = 220 + (h % 3) * 40; // 220, 260, 300
+  // Where the stone cap ends and text begins (varies by shape)
+  const capBottomY = shape === 'obelisk' ? 72 : shape === 'arched' ? 60 : 54;
 
   // Lean: age-based, max 4 degrees, alternates direction
   const ageYears = firstSeenYear ? Math.max(0, 2025 - firstSeenYear) : 0;
@@ -52,45 +82,47 @@ export function getStoneAttrs(url: string, firstSeenYear?: number): StoneAttrs {
   const leanDir  = (h & 1) === 0 ? 1 : -1; // even hash → right, odd → left
   const leanDeg  = leanMag * leanDir;
 
-  // Lichen: 1 spot per 20 years, max 4
+  // Lichen patches: 1 patch per 20 years, max 4
   const lichenCount = Math.min(Math.floor(ageYears / 20), 4);
 
-  // Lichen positions: deterministic, within the stone face
-  const lichenPositions = Array.from({ length: lichenCount }, (_, i) => {
-    const seed = (h >> (i * 4)) & 0xff;
-    // Distribute across upper half of stone, within inner margins
-    const cx = 12 + (seed % (widthPx - 24));
-    const cy = 20 + ((seed >> 4) % (heightPx / 2 - 20));
-    return { cx, cy };
+  // Lichen patches: deterministic, clustered near the stone base (lower third)
+  const baseY = heightPx * 0.68; // start of lower third
+  const lichenPatches: LichenPatch[] = Array.from({ length: lichenCount }, (_, i) => {
+    const seed = (h >> (i * 5)) & 0xff;
+    const seed2 = (h >> (i * 5 + 3)) & 0xff;
+    const cx = 10 + (seed % (widthPx - 20));
+    const cy = baseY + (seed2 % (heightPx * 0.25));
+    const rx = 4 + (seed & 0x07);        // 4–11
+    const ry = 2 + ((seed >> 3) & 0x03); // 2–5
+    const rotate = (seed * 37) % 60 - 30; // -30 to +30 degrees
+    return { cx, cy, rx, ry, rotate };
   });
 
-  return { shape, widthPx, heightPx, containerWidthPx, leanDeg, lichenCount, lichenPositions };
+  return { shape, widthPx, heightPx, capBottomY, leanDeg, lichenCount, lichenPatches };
 }
 
 /**
- * Returns the SVG path data for a stone outline, given shape and dimensions.
- * Origin is top-left of the bounding box. The stone sits on the bottom edge.
- *
- * w = viewBox width, h = viewBox height, broken = broken top (lost link)
+ * Returns the SVG path data for a stone outline.
+ * w = viewBox width (110), h = viewBox height (280 or 300).
+ * broken = no archive copy (jagged break across the cap).
  */
 export function stonePath(shape: StoneShape, w: number, h: number, broken: boolean): string {
-  const b = 4; // base inset (the stone is slightly narrower at the foot)
+  const b = 5; // base inset (stone is slightly narrower at the foot)
 
   if (shape === 'arched') {
-    // Semicircle top, straight sides
     const r = w / 2;
     if (broken) {
-      // Jagged break across the top ~15% down
-      const by = Math.round(h * 0.15);
+      const by = Math.round(h * 0.13);
       return [
         `M ${b} ${h}`,
         `L ${b} ${by + 6}`,
-        `L ${w * 0.15} ${by - 4}`,
-        `L ${w * 0.32} ${by + 3}`,
-        `L ${w * 0.50} ${by - 6}`,
-        `L ${w * 0.68} ${by + 2}`,
-        `L ${w * 0.85} ${by - 3}`,
-        `L ${w - b} ${by + 5}`,
+        `L ${w * 0.12} ${by - 5}`,
+        `L ${w * 0.28} ${by + 4}`,
+        `L ${w * 0.46} ${by - 7}`,
+        `L ${w * 0.62} ${by + 3}`,
+        `L ${w * 0.78} ${by - 4}`,
+        `L ${w * 0.92} ${by + 5}`,
+        `L ${w - b} ${by + 2}`,
         `L ${w - b} ${h} Z`,
       ].join(' ');
     }
@@ -103,18 +135,17 @@ export function stonePath(shape: StoneShape, w: number, h: number, broken: boole
   }
 
   if (shape === 'shouldered') {
-    // Chamfered top corners — an 18th-century shouldered headstone
-    const s = w * 0.22; // shoulder chamfer distance
+    const s = w * 0.20;
     if (broken) {
-      const by = Math.round(h * 0.14);
+      const by = Math.round(h * 0.12);
       return [
         `M ${b} ${h}`,
         `L ${b} ${by + 5}`,
-        `L ${w * 0.18} ${by - 4}`,
-        `L ${w * 0.38} ${by + 4}`,
-        `L ${w * 0.55} ${by - 5}`,
-        `L ${w * 0.72} ${by + 3}`,
-        `L ${w * 0.88} ${by - 3}`,
+        `L ${w * 0.15} ${by - 5}`,
+        `L ${w * 0.33} ${by + 4}`,
+        `L ${w * 0.52} ${by - 6}`,
+        `L ${w * 0.70} ${by + 3}`,
+        `L ${w * 0.86} ${by - 4}`,
         `L ${w - b} ${by + 6}`,
         `L ${w - b} ${h} Z`,
       ].join(' ');
@@ -129,26 +160,26 @@ export function stonePath(shape: StoneShape, w: number, h: number, broken: boole
     ].join(' ');
   }
 
-  // obelisk — tapered, narrow top
-  const topW = w * 0.4;
+  // obelisk — tapered shaft, narrow pointed cap
+  const topW = w * 0.35;
   const topX = (w - topW) / 2;
   if (broken) {
-    const by = Math.round(h * 0.14);
+    const by = Math.round(h * 0.13);
     return [
       `M ${b} ${h}`,
       `L ${topX - 2} ${by + 5}`,
-      `L ${topX + topW * 0.2} ${by - 5}`,
-      `L ${topX + topW * 0.5} ${by + 2}`,
-      `L ${topX + topW * 0.8} ${by - 4}`,
+      `L ${topX + topW * 0.18} ${by - 6}`,
+      `L ${topX + topW * 0.45} ${by + 3}`,
+      `L ${topX + topW * 0.75} ${by - 5}`,
       `L ${topX + topW + 2} ${by + 6}`,
       `L ${w - b} ${h} Z`,
     ].join(' ');
   }
   return [
     `M ${b} ${h}`,
-    `L ${topX} 8`,
-    `L ${topX + topW * 0.5} 2`,
-    `L ${topX + topW} 8`,
+    `L ${topX} 14`,
+    `L ${w / 2} 3`,
+    `L ${topX + topW} 14`,
     `L ${w - b} ${h} Z`,
   ].join(' ');
 }

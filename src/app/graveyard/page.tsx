@@ -87,17 +87,30 @@ function clearSubmission(): void {
 }
 
 // ── Hillside layout helper ──────────────────────────────────────────────────
-// Distribute stones across 3 rows: front (row 0), middle (row 1), back (row 2).
-// Front row holds the most stones; back rows are smaller by count.
+// Distribute stones across up to 3 rows: front (row 0), middle (row 1),
+// back (row 2). A new row only starts when the previous is full.
+//
+// Rules:
+//   ≤ 4 stones  → all in front row only
+//   5–8 stones  → front fills first (~60%), remainder in mid
+//   > 8 stones  → front ~50%, mid ~30%, back remainder
+//
+// This prevents a single stone orphaned in a second row when the first row
+// still has capacity.
 function distributeToRows<T>(items: T[]): [T[], T[], T[]] {
   const total = items.length;
   if (total === 0) return [[], [], []];
+  if (total <= 4) return [items, [], []];
 
-  // Target: roughly 50% front, 30% middle, 20% back
-  const backCount   = Math.floor(total * 0.20);
-  const midCount    = Math.floor(total * 0.30);
-  const frontCount  = total - backCount - midCount;
+  if (total <= 8) {
+    const midCount   = Math.floor(total * 0.35);
+    const frontCount = total - midCount;
+    return [items.slice(0, frontCount), items.slice(frontCount), []];
+  }
 
+  const backCount  = Math.floor(total * 0.20);
+  const midCount   = Math.floor(total * 0.30);
+  const frontCount = total - backCount - midCount;
   return [
     items.slice(0, frontCount),
     items.slice(frontCount, frontCount + midCount),
@@ -333,28 +346,36 @@ export default function GraveyardPage() {
                 <div className={styles.rows}>
                   {/* Rows: back (index 2) first in DOM so they're behind in stacking */}
                   {backRow.length > 0 && (
-                    <div className={styles.stoneRow} data-row="2" role="list" aria-label="Dead links, back row">
-                      {backRow.map((r) => (
-                        <Tombstone key={r.url} result={r} />
-                      ))}
+                    <div className={styles.rowGroup}>
+                      <div className={styles.stoneRow} data-row="2" role="list" aria-label="Dead links, back row">
+                        {backRow.map((r) => (
+                          <Tombstone key={r.url} result={r} />
+                        ))}
+                      </div>
+                      <hr className={styles.groundLine} aria-hidden="true" />
                     </div>
                   )}
                   {midRow.length > 0 && (
-                    <div className={styles.stoneRow} data-row="1" role="list" aria-label="Dead links, middle row">
-                      {midRow.map((r) => (
-                        <Tombstone key={r.url} result={r} />
-                      ))}
+                    <div className={styles.rowGroup}>
+                      <div className={styles.stoneRow} data-row="1" role="list" aria-label="Dead links, middle row">
+                        {midRow.map((r) => (
+                          <Tombstone key={r.url} result={r} />
+                        ))}
+                      </div>
+                      <hr className={styles.groundLine} aria-hidden="true" />
                     </div>
                   )}
                   {frontRow.length > 0 && (
-                    <div className={styles.stoneRow} data-row="0" role="list" aria-label="Dead links, front row">
-                      {frontRow.map((r) => (
-                        <Tombstone key={r.url} result={r} />
-                      ))}
+                    <div className={styles.rowGroup}>
+                      <div className={styles.stoneRow} data-row="0" role="list" aria-label="Dead links, front row">
+                        {frontRow.map((r) => (
+                          <Tombstone key={r.url} result={r} />
+                        ))}
+                      </div>
+                      <hr className={styles.groundLine} aria-hidden="true" />
                     </div>
                   )}
                 </div>
-                <hr className={styles.groundLine} aria-hidden="true" />
               </div>
             </section>
           )}

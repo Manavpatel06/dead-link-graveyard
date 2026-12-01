@@ -1,11 +1,14 @@
 /* ── Tombstone ───────────────────────────────────────────────────────────── */
-
 /*
- * Each tombstone: an SVG stone cap sitting directly atop the inscription panel,
- * with an action row below that is never clipped by the stone width.
+ * Each tombstone is an SVG headstone with inscription text carved on the face,
+ * plus an action row in real DOM below the stone.
  *
- * --stone-w is set inline per stone (220–300 px from stoneShape.ts).
- * min/max clamp it so layout always works at any viewport.
+ * The SVG carries the visible stone + text. No separate card box exists:
+ * the stone IS the display surface. This prevents the "dark box below shape"
+ * look that makes it read as a grid card with a decorative top.
+ *
+ * Actions sit below the stone in the DOM, full container width, never inside
+ * the stone boundary.
  */
 
 .stoneItem {
@@ -13,139 +16,34 @@
   flex-direction: column;
   align-items: stretch;
   position: relative;
-  /* Fill the grid cell entirely; min/max enforced by the grid column definition */
   width: 100%;
-  min-width: 220px;
-  max-width: 300px;
-  /* Rise animation applied by MotionWrapper */
+  /* The SVG's aspect ratio sets the height; min-width prevents collapse */
+  min-width: 180px;
+  max-width: 320px;
 }
 
-/* SVG stone cap — no intrinsic width; fills the container width via width="100%" on the element */
+/* SVG stone — scales to container width, height follows aspect ratio */
 .stoneSvg {
   display: block;
   width: 100%;
   height: auto;
+  /* overflow:visible so the wisp curl above the stone cap is not clipped */
   overflow: visible;
-  margin-bottom: -1px; /* close the seam between SVG base and inscription panel */
-}
-
-/* Inscription panel — the stone face; full container width */
-.inscription {
-  background: #172420;
-  border: 1px solid #2a3e36;
-  border-top: none; /* SVG cap provides the visual top edge */
-  padding: 10px 12px 12px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  /* Prevent any single child from blowing out the stone width */
-  min-width: 0;
-  overflow: hidden;
-}
-
-/* Host — the large, readable name of the dead site. Small caps like a headstone. */
-.stoneHost {
-  font-family: var(--font-imfell), Georgia, serif;
-  font-size: 1rem;
-  font-variant: small-caps;
-  color: var(--bone);
-  /* Do not wrap; truncate with ellipsis if the hostname is long */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.3;
-}
-
-/* Anchor text (from Markdown/HTML), when different from the URL */
-.stoneName {
-  font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.8rem;
-  color: var(--slate);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.3;
 }
 
 /*
- * Path portion of the URL — truncated in the middle.
- * CSS does not support middle truncation; we use `direction: rtl` with
- * `text-overflow: ellipsis` to cut from the right of the LTR path,
- * which approximates middle truncation well enough for paths.
- * The full URL lives in the title attribute and aria-label.
- */
-.stonePath {
-  font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.75rem;
-  color: var(--slate);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.3;
-  /* Visually truncate from the right side of the path string */
-  direction: ltr;
-  unicode-bidi: plaintext;
-}
-
-/* Cause of death — Oxblood only, sentence case, never word-wrapped inside the stone */
-.stoneCause {
-  font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.82rem;
-  color: var(--oxblood);
-  /* Allow one or two lines; do not spill out of the panel */
-  overflow-wrap: break-word;
-  line-height: 1.4;
-}
-
-/* Strike-through cause when risen */
-.stoneCauseRisen {
-  composes: stoneCause;
-  text-decoration: line-through;
-  opacity: 0.6;
-}
-
-/* Archive dates — quiet secondary text */
-.stoneDates {
-  font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.75rem;
-  color: var(--slate);
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  line-height: 1.4;
-}
-
-/* Lost — no capture */
-.stoneNoCapture {
-  font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.78rem;
-  color: var(--slate);
-  font-style: italic;
-}
-
-/* Degraded copy notice — in words, no extra icon */
-.stoneDegraded {
-  font-family: var(--font-atkinson), system-ui, sans-serif;
-  font-size: 0.78rem;
-  color: var(--bone);
-  font-style: italic;
-}
-
-/*
- * Action row — sits BELOW the inscription panel (and therefore below the stone
- * border), never inside the carved face. Full container width; buttons are
- * never clipped by the stone's right edge.
+ * Action row — below the stone SVG.
+ * No top border or background — the stone's base edge provides the boundary.
  */
 .stoneActions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  padding-top: 8px;
+  padding-top: 6px;
 }
 
-/* Primary action — open archived copy */
+/* Primary action — open archived copy. Lichen fill, Yew text, sharp corners. */
 .resurrectLink {
   font-family: var(--font-atkinson), system-ui, sans-serif;
   font-size: 0.82rem;
@@ -154,7 +52,6 @@
   background: var(--lichen);
   color: var(--yew);
   border: none;
-  border-radius: 2px;
   text-decoration: none;
   cursor: pointer;
   display: block;
@@ -162,7 +59,12 @@
   white-space: nowrap;
 }
 
-/* CopyButton sits in the same column — stretch it to full width */
+.resurrectLink:focus-visible {
+  outline: 2px solid var(--lichen);
+  outline-offset: 3px;
+}
+
+/* Copy button fills its column */
 .stoneActions button {
   display: block;
   width: 100%;
@@ -170,13 +72,32 @@
   white-space: nowrap;
 }
 
-/* Wisp lift animation — one pass, suppressed under reduced-motion by global reset */
+/*
+ * Wisp lift animation — fires once when the stone is resurrected.
+ * Suppressed under prefers-reduced-motion by the global reset in globals.css.
+ */
 .wispLift {
-  animation: wispLift 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: wispLift 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
 @keyframes wispLift {
-  0%   { transform: translateY(0); }
-  50%  { transform: translateY(-10px); }
-  100% { transform: translateY(-6px); }
+  0%   { transform: translateY(0);    opacity: 0.38; }
+  40%  { transform: translateY(-8px); opacity: 0.75; }
+  100% { transform: translateY(-4px); opacity: 0.75; }
+}
+
+/*
+ * Lost notice — visually hidden DOM text that carries the "Lost" state
+ * for screen readers and tests. The stone face SVG already shows "No archive copy".
+ */
+.lostNotice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
 }

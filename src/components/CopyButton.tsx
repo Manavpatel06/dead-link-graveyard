@@ -5,7 +5,10 @@ import styles from './CopyButton.module.css';
 
 interface CopyButtonProps {
   text: string;
+  /** Visible button label */
   label: string;
+  /** aria-label override — use when the visible label is too short to be self-describing */
+  ariaLabel?: string;
 }
 
 /**
@@ -13,7 +16,7 @@ interface CopyButtonProps {
  * Falls back to selecting a hidden input when the clipboard API is unavailable.
  * Shows "Copied!" for 2 seconds on success.
  */
-export default function CopyButton({ text, label }: CopyButtonProps) {
+export default function CopyButton({ text, label, ariaLabel }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -51,7 +54,7 @@ export default function CopyButton({ text, label }: CopyButtonProps) {
         type="button"
         onClick={handleClick}
         className={`${styles.btn} ${copied ? styles.copied : ''}`}
-        aria-label={copied ? 'Copied!' : label}
+        aria-label={copied ? 'Copied!' : (ariaLabel ?? label)}
       >
         {copied ? '✓ Copied!' : label}
       </button>

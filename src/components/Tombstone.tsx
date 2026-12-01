@@ -24,10 +24,14 @@ function firstSeenYear(iso?: string): number | undefined {
   return isNaN(y) ? undefined : y;
 }
 
+/** Truncate a string to `max` characters with an ellipsis. */
+function truncate(s: string, max: number): string {
+  if (s.length <= max) return s;
+  return s.slice(0, max - 1) + '…';
+}
+
 /**
  * Split a URL into its host and path+query portion for display.
- * The host is the large readable name. The path is truncated in the
- * middle with an ellipsis when it would overflow.
  */
 function splitUrl(raw: string): { host: string; path: string } {
   try {
@@ -40,16 +44,31 @@ function splitUrl(raw: string): { host: string; path: string } {
 }
 
 /**
- * Tombstone — an SVG headstone shape (arched / shouldered / obelisk) derived
- * from the URL hash, with lichen spots, lean, and broken top for lost links.
+ * Wisp path: a thin vertical S-curve rising from above the stone cap.
+ * cx = horizontal centre, topY = top of the stone cap.
+ * The curl rises ~60 viewBox units above the cap.
+ */
+function wispPath(cx: number, topY: number): string {
+  const start = topY - 4;
+  const end   = topY - 64;
+  const mid   = topY - 34;
+  return [
+    `M ${cx} ${start}`,
+    `Q ${cx - 10} ${mid - 10} ${cx} ${mid}`,
+    `Q ${cx + 10} ${mid + 10} ${cx} ${end}`,
+  ].join(' ');
+}
+
+/**
+ * Tombstone — an SVG headstone with the full inscription carved into the
+ * stone face. All text lives inside the SVG viewBox so it sits on the stone.
  *
- * Layout:
- *   - SVG stone cap: scales to full container width via viewBox + width="100%"
- *   - Inscription panel: host (large), path (truncated), cause, dates
- *   - Action row: sits below the stone's border, never inside the carved face
+ * Actions (open archived copy, copy archive link) are DOM elements below
+ * the stone — they must be operable and unclipped.
  *
- * Text is real DOM text — not inside the SVG — so it is readable, copyable,
- * and accessible. The SVG is aria-hidden.
+ * The SVG is NOT aria-hidden: it contains the visible text that must be
+ * readable. The article carries the accessible label; SVG text is
+ * aria-hidden since it duplicates the article's aria-label.
  */
 export default function Tombstone({ result }: TombstoneProps) {
   const [risen, setRisen] = useState(false);
@@ -68,15 +87,79 @@ export default function Tombstone({ result }: TombstoneProps) {
 
   const yr    = firstSeenYear(firstSeen);
   const attrs = getStoneAttrs(result.url, yr);
-  const { shape, widthPx, heightPx, leanDeg, lichenPositions } = attrs;
-  const path_ = stonePath(shape, widthPx, heightPx, isLost);
+  const { shape, widthPx, heightPx, capBottomY, leanDeg, lichenPatches } = attrs;
+  const pathData = stonePath(shape, widthPx, heightPx, isLost);
 
-  // Accessible label — the full URL lives here even though the visible
-  // inscription shows only host + truncated path.
-  const ariaLabel = `${isLost ? 'Lost' : hasSnapshot ? 'Resurrectable' : 'Dead'} link: ${result.url}`;
+  // Accessible label — full URL for screen readers
+  const statusWord = isLost ? 'Lost' : risen ? 'Resurrected' : 'Dead';
+  const ariaLabel = [
+    `${statusWord} link: ${result.url}.`,
+    `Cause: ${cause}.`,
+    firstSeen ? `First seen ${formatYear(firstSeen)}.` : '',
+    lastSeenAlive ? `Last seen alive ${formatYear(lastSeenAlive)}.` : '',
+    isLost ? 'No archive copy found.' : '',
+    degraded ? 'Best available copy — may not show the page.' : '',
+  ].filter(Boolean).join(' ');
 
-  // Wisp Y position: above cap when risen, beside base when not
-  const wispY = risen ? -10 : heightPx - 20;
+  // ── Inscription layout (all in SVG viewBox coordinates) ─────────────────
+  // Text starts at capBottomY + 14, 11px line height, centred at widthPx/2.
+  const cx       = widthPx / 2;
+  const lineH    = 14;           // SVG units between baselines
+  const textX    = cx;
+  let   y        = capBottomY + 18;
+
+  // HOST — small caps style via font-variant in SVG (letter-spacing instead)
+  const hostLine = truncate(host, 14);
+  const hostY    = y; y += lineH + 2;
+
+  // Anchor text — only when different from URL and there is room
+  const hasAnchor = displayText !== result.url && displayText.length > 0;
+  const anchorLine = hasAnchor ? truncate(displayText, 16) : null;
+  const anchorY    = hasAnchor ? (y) : 0; if (hasAnchor) y += lineH;
+
+  // Path — truncate to fit
+  const pathLine = path ? truncate(path, 18) : null;
+  const pathY    = path ? y : 0; if (path) y += lineH;
+
+  // Spacer
+  y += 4;
+
+  // Cause — Oxblood
+  const causeLines: string[] = [];
+  if (cause.length <= 20) {
+    causeLines.push(cause);
+  } else {
+    // Split at first space after char 10
+    const split = cause.indexOf(' ', 10);
+    causeLines.push(cause.slice(0, split > 0 ? split : 20));
+    causeLines.push(cause.slice(split > 0 ? split + 1 : 20));
+  }
+  const causeStartY = y;
+  y += lineH * causeLines.length + 2;
+
+  // Dates
+  const dateY = y; y += lineH;
+  const hasDate = !!(firstSeen ?? lastSeenAlive);
+  const dateLine = hasDate
+    ? [
+        firstSeen ? `First seen ${formatYear(firstSeen)}` : '',
+        lastSeenAlive ? `Last ${formatYear(lastSeenAlive)}` : '',
+      ].filter(Boolean).join('  ')
+    : isLost
+    ? 'No archive copy'
+    : '';
+
+  // Degraded notice
+  const degradedY = y; y += lineH;
+
+  // Wisp position: top of stone cap (y ≈ 0 for arched/shouldered, y ≈ 3 for obelisk)
+  const stoneTopY = shape === 'arched' ? widthPx / 2 - (widthPx / 2 - 5)
+                  : shape === 'shouldered' ? 4
+                  : 3; // obelisk apex
+
+  // The wisp X sits 10 units right of centre so it clears the top of the stone
+  const wispCx   = widthPx - 14;
+  const wispTopY = stoneTopY;
 
   return (
     <MotionWrapper animation="riseIn">
@@ -84,7 +167,11 @@ export default function Tombstone({ result }: TombstoneProps) {
         className={styles.stoneItem}
         aria-label={ariaLabel}
       >
-        {/* SVG stone cap — scales to full container width */}
+        {/*
+          Full SVG stone — shape + inscription in one element.
+          aria-hidden because the article carries the accessible label.
+          overflow:visible so the wisp curl above the cap is not clipped.
+        */}
         <svg
           className={styles.stoneSvg}
           viewBox={`0 0 ${widthPx} ${heightPx}`}
@@ -93,90 +180,129 @@ export default function Tombstone({ result }: TombstoneProps) {
           style={{
             transform: leanDeg !== 0 ? `rotate(${leanDeg}deg)` : undefined,
             transformOrigin: 'bottom center',
-            overflow: 'visible',
           }}
         >
-          {/* Stone body */}
-          <path d={path_} fill="#1c2e28" stroke="#2a3e36" strokeWidth="1.5" />
+          {/* Stone body — slightly darker slate fill, Slate stroke */}
+          <path d={pathData} fill="#19302b" stroke="#8A9A94" strokeWidth="1" />
 
-          {/* Lichen spots — Lichen colour, age-derived */}
-          {lichenPositions.map((pos, i) => (
-            <circle
+          {/* ── Lichen patches — Lichen colour, irregular ellipses near base ── */}
+          {lichenPatches.map((p, i) => (
+            <ellipse
               key={i}
-              cx={pos.cx}
-              cy={pos.cy}
-              r={3}
+              cx={p.cx}
+              cy={p.cy}
+              rx={p.rx}
+              ry={p.ry}
               fill="#C9C46B"
-              opacity="0.6"
+              opacity="0.32"
+              transform={`rotate(${p.rotate} ${p.cx} ${p.cy})`}
             />
           ))}
 
-          {/* Wisp — only when resurrectable or risen */}
+          {/* ── Wisp curl — only when resurrectable or risen ── */}
           {hasSnapshot && (
-            <ellipse
-              cx={widthPx - 8}
-              cy={wispY}
-              rx={6}
-              ry={4}
-              fill="#7FE3D0"
-              opacity="0.85"
+            <path
+              d={wispPath(wispCx, wispTopY)}
+              stroke="#7FE3D0"
+              strokeWidth="1.5"
+              fill="none"
+              opacity={risen ? '0.75' : '0.38'}
+              strokeLinecap="round"
               className={risen ? styles.wispLift : undefined}
             />
           )}
+
+          {/* ── Inscription text ─────────────────────────────────────────── */}
+          {/* Host — Bone, small-caps feel via letter-spacing */}
+          <text
+            x={textX}
+            y={hostY}
+            textAnchor="middle"
+            fontFamily="'IM Fell English', Georgia, serif"
+            fontSize="10"
+            letterSpacing="0.8"
+            fill="#E9E4D4"
+            fontWeight="400"
+          >
+            {hostLine}
+          </text>
+
+          {/* Anchor text — if present */}
+          {anchorLine && (
+            <text
+              x={textX}
+              y={anchorY}
+              textAnchor="middle"
+              fontFamily="'Atkinson Hyperlegible', system-ui, sans-serif"
+              fontSize="8"
+              fill="#8A9A94"
+            >
+              {anchorLine}
+            </text>
+          )}
+
+          {/* Path portion */}
+          {pathLine && (
+            <text
+              x={textX}
+              y={pathY}
+              textAnchor="middle"
+              fontFamily="'Atkinson Hyperlegible', system-ui, sans-serif"
+              fontSize="8"
+              fill="#8A9A94"
+            >
+              {pathLine}
+            </text>
+          )}
+
+          {/* Cause of death — Oxblood, struck through when risen */}
+          {causeLines.map((line, i) => (
+            <text
+              key={i}
+              x={textX}
+              y={causeStartY + i * lineH}
+              textAnchor="middle"
+              fontFamily="'Atkinson Hyperlegible', system-ui, sans-serif"
+              fontSize="8.5"
+              fill="#9E3B2F"
+              textDecoration={risen ? 'line-through' : undefined}
+              opacity={risen ? '0.6' : '1'}
+            >
+              {line}
+            </text>
+          ))}
+
+          {/* Dates — quiet Slate */}
+          {dateLine && (
+            <text
+              x={textX}
+              y={dateY}
+              textAnchor="middle"
+              fontFamily="'Atkinson Hyperlegible', system-ui, sans-serif"
+              fontSize="7.5"
+              fill="#8A9A94"
+            >
+              {dateLine}
+            </text>
+          )}
+
+          {/* Degraded notice */}
+          {degraded && (
+            <text
+              x={textX}
+              y={degradedY}
+              textAnchor="middle"
+              fontFamily="'Atkinson Hyperlegible', system-ui, sans-serif"
+              fontSize="7"
+              fill="#E9E4D4"
+              fontStyle="italic"
+            >
+              Best available
+            </text>
+          )}
         </svg>
 
-        {/* Inscription panel — real DOM text, same width as the stone */}
-        <div className={styles.inscription}>
-          {/* Host — large, the readable name of the dead. Small caps as on a headstone. */}
-          <div className={styles.stoneHost} title={result.url}>
-            {host}
-          </div>
-
-          {/* Link text if different from the URL (Markdown/HTML anchor text) */}
-          {displayText !== result.url && (
-            <div className={styles.stoneName}>
-              {displayText}
-            </div>
-          )}
-
-          {/* Path — truncated in the middle with ellipsis; full URL in title */}
-          {path && (
-            <div
-              className={styles.stonePath}
-              title={result.url}
-              aria-label={`Path: ${path}`}
-            >
-              {path}
-            </div>
-          )}
-
-          {/* Cause — Oxblood, struck through when risen */}
-          <div
-            className={risen ? styles.stoneCauseRisen : styles.stoneCause}
-            aria-label={`Cause: ${cause}`}
-          >
-            {cause}
-          </div>
-
-          {/* Dates */}
-          {(firstSeen ?? lastSeenAlive) ? (
-            <div className={styles.stoneDates}>
-              {firstSeen && <span>First seen {formatYear(firstSeen)}</span>}
-              {lastSeenAlive && <span>Last seen alive {formatYear(lastSeenAlive)}</span>}
-            </div>
-          ) : isLost ? (
-            <div className={styles.stoneNoCapture}>Lost — no archive copy found</div>
-          ) : null}
-
-          {/* Degraded copy notice */}
-          {degraded && (
-            <div className={styles.stoneDegraded}>
-              Best available — may not show the page
-            </div>
-          )}
-        </div>
-
-        {/* Actions — below the stone's border, never clipped by the stone face */}
+        {/* Actions — real DOM below the stone, full container width, never clipped */}
         {hasSnapshot && archiveUrl && (
           <div className={styles.stoneActions}>
             <a
@@ -191,9 +317,16 @@ export default function Tombstone({ result }: TombstoneProps) {
             </a>
             <CopyButton
               text={archiveUrl}
-              label={`Copy archive link for ${host}`}
+              label="Copy link"
+              ariaLabel={`Copy archive link for ${host}`}
             />
           </div>
+        )}
+        {/* Visually-hidden DOM text for lost state — real text for screen readers and tests */}
+        {isLost && (
+          <span className={styles.lostNotice}>
+            Lost — no archive copy found
+          </span>
         )}
       </article>
     </MotionWrapper>
