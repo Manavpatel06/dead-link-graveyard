@@ -97,13 +97,13 @@ export default async function Image(): Promise<ImageResponse> {
           style={{
             position: 'absolute',
             bottom: 112,
-            left: 500,
-            width: 200,
+            left: 526,
+            width: 148,
             height: 230,
             display: 'flex',
           }}
         >
-          <svg width="200" height="310" viewBox="0 0 200 310" xmlns="http://www.w3.org/2000/svg">
+          <svg width="148" height="230" viewBox="0 0 200 310" xmlns="http://www.w3.org/2000/svg">
             {/* Obelisk body — slightly tapered */}
             <polygon points="40,290 160,290 148,60 52,60" fill={SLATE} />
             {/* Arch top */}
