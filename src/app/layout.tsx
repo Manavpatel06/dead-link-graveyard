@@ -19,10 +19,22 @@ const atkinson = Atkinson_Hyperlegible({
   weight: ['400', '700'],
 });
 
+const DESCRIPTION =
+  'Find the dead links in any page or document and bring them back from the Wayback Machine.';
+
 export const metadata: Metadata = {
   title: 'Dead Link Graveyard',
-  description:
-    'Find broken links in any page or document and retrieve archived copies from the Wayback Machine.',
+  description: DESCRIPTION,
+  openGraph: {
+    title: 'Dead Link Graveyard',
+    description: DESCRIPTION,
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Dead Link Graveyard',
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

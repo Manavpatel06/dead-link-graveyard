@@ -249,6 +249,18 @@ export default function GraveyardPage() {
   const checked        = results.length;
   const displaySummary = summary ?? EMPTY_SUMMARY;
 
+  // Update the browser tab title once results are in so the tab reads
+  // "Graveyard: 42 links examined" without a page reload.
+  useEffect(() => {
+    if (isDone && summary !== null) {
+      document.title = `Graveyard: ${summary.total} link${summary.total === 1 ? '' : 's'} examined`;
+    }
+    return () => {
+      // Restore the default title when navigating away
+      document.title = 'Dead Link Graveyard';
+    };
+  }, [isDone, summary]);
+
   // Hillside distribution
   const [frontRow, midRow, backRow] = distributeToRows(tombstones);
   // On narrow screens the row scaling is removed in CSS; we still keep
