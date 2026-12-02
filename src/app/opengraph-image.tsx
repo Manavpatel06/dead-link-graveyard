@@ -99,7 +99,7 @@ export default async function Image(): Promise<ImageResponse> {
             bottom: 112,
             left: 500,
             width: 200,
-            height: 310,
+            height: 230,
             display: 'flex',
           }}
         >
@@ -172,7 +172,7 @@ export default async function Image(): Promise<ImageResponse> {
         <div
           style={{
             position: 'absolute',
-            top: 180,
+            top: 56,
             left: 0,
             right: 0,
             display: 'flex',
