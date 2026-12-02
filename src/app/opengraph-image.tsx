@@ -10,19 +10,22 @@ const SLATE   = '#8A9A94';
 const BONE    = '#E9E4D4';
 const LICHEN  = '#C9C46B';
 
-// Fetch IM Fell English Regular at module scope so it is read once at build time.
-// Falls back to null if the network is unavailable; Satori uses its built-in serif.
-let fontData: ArrayBuffer | null = null;
-try {
-  const r = await fetch(
-    'https://fonts.gstatic.com/s/imfellenglish/v14/Ktk1ALSLW8zDe0rthJysWrnLsAz3Fw.ttf',
-  );
-  if (r.ok) fontData = await r.arrayBuffer();
-} catch {
-  // Network unavailable at build time — OG image renders with Satori's default serif
+async function loadFont(): Promise<ArrayBuffer | null> {
+  // IM Fell English for the title. If the font host is slow or unreachable the
+  // image still renders with the default serif.
+  try {
+    const r = await fetch(
+      'https://fonts.gstatic.com/s/imfellenglish/v14/Ktk1ALSLW8zDe0rthJysWrnLsAz3Fw.ttf',
+      { signal: AbortSignal.timeout(5000) },
+    );
+    return r.ok ? await r.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
 }
 
-export default function Image(): ImageResponse {
+export default async function Image(): Promise<ImageResponse> {
+  const fontData = await loadFont();
   return new ImageResponse(
     (
       <div
